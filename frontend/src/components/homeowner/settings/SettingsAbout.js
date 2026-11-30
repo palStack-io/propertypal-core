@@ -6,7 +6,7 @@ export default function SettingsAbout() {
       <h2 className="text-xl font-semibold mb-6">About propertyPal</h2>
       <div className="space-y-6">
         <div className="flex items-center space-x-4">
-          <img src="/propertyPal.png" alt="propertyPal" className="h-16 w-16" />
+          <img src="/propertyPal.png?v=2611" alt="propertyPal" className="h-16 w-16" />
           <div>
             <h3 className="text-2xl font-bold">
               <span className="t-brand">property</span><span className="t-primary">Pal</span>

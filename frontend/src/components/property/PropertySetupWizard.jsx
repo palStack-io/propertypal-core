@@ -70,7 +70,7 @@ const PropertySetupWizard = ({ onComplete }) => {
     <div className="min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex flex-col items-center mb-4">
-          <img src="/propertyPal.png" alt="propertyPal" className="h-14 w-14 mb-3" />
+          <img src="/propertyPal.png?v=2611" alt="propertyPal" className="h-14 w-14 mb-3" />
           <div className="text-3xl font-bold">
             <span className="property-text">property</span><span className="t-primary">Pal</span>
           </div>
