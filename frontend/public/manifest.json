@@ -8,12 +8,12 @@
         "type": "image/x-icon"
       },
       {
-        "src": "propertyPal.png",
+        "src": "propertyPal.png?v=2611",
         "type": "image/png",
         "sizes": "192x192"
       },
       {
-        "src": "propertyPal.png",
+        "src": "propertyPal.png?v=2611",
         "type": "image/png",
         "sizes": "512x512"
       }

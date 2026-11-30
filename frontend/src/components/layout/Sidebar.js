@@ -186,7 +186,7 @@ const Sidebar = ({ isOpen, closeSidebar, currentProperty, user }) => {
       {/* PropertyPal brand at bottom */}
       <div className="sidebar-brand">
         <Link to="/dashboard" className="flex items-center gap-2" style={{ textDecoration: 'none' }}>
-          <img src="/propertyPal.png" alt="propertyPal Logo" className="h-7 w-7" />
+          <img src="/propertyPal.png?v=2611" alt="propertyPal Logo" className="h-7 w-7" />
           <span style={{
             fontFamily: "'Bricolage Grotesque', sans-serif",
             fontWeight: 800,
