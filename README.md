@@ -1,20 +1,33 @@
-<div align="center">
-  <img width="120" height="120" alt="propertyPal" src="propertyPal.png" />
-  <h1>propertyPal</h1>
-  <p><strong>Everything about your home, in one place you own.</strong></p>
+<p align="center">
+  <img src="docs/brand/propertypal-mark.png" width="112" alt="The propertyPal mark">
+</p>
 
-  <p>
-    <a href="#quick-start">Quick start</a> ·
-    <a href="https://palstack.io/propertypal">Website</a> ·
-    <a href="https://discord.gg/mcgcp7RdYs">Discord</a>
-  </p>
+<h1 align="center">propertyPal</h1>
 
-  <p>
-    <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
-    <a href="https://github.com/orgs/palStack-io/packages?repo_name=propertypal-core"><img alt="Images on GHCR" src="https://img.shields.io/badge/images-ghcr.io-2496ED"></a>
-    <a href="docs/HOME_ASSISTANT_INTEGRATION.md"><img alt="Works with Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-works%20with-41BDF5"></a>
-  </p>
-</div>
+<p align="center">
+  <strong>Everything about your home, in one place you own.</strong><br>
+  Maintenance, appliances and warranties, documents, projects and what the house costs, on your own server.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="license: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-3B8CF6"></a>
+  <a href="https://github.com/orgs/palStack-io/packages?repo_name=propertypal-core"><img alt="images: ghcr.io" src="https://img.shields.io/badge/images-ghcr.io-555"></a>
+  <a href="docs/HOME_ASSISTANT_INTEGRATION.md"><img alt="works with: Home Assistant" src="https://img.shields.io/badge/works%20with-Home%20Assistant-555"></a>
+  <a href="https://discord.gg/mcgcp7RdYs"><img alt="chat: Discord" src="https://img.shields.io/badge/chat-Discord-555"></a>
+</p>
+
+<p align="center">
+  <a href="https://propertydemo.palstack.io"><img alt="Try the hosted demo" src="https://img.shields.io/badge/Try%20the%20hosted%20demo-propertydemo-3B8CF6?style=for-the-badge"></a>
+  &nbsp;
+  <a href="#quick-start"><img alt="Self-host it" src="https://img.shields.io/badge/Self--host%20it-Docker-3B8CF6?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> &middot;
+  <a href="https://palstack.io/propertypal/docs">Documentation</a> &middot;
+  <a href="https://palstack.io/propertypal">Website</a> &middot;
+  <a href="https://palstack.io">palStack.io</a>
+</p>
 
 propertyPal is a self-hosted home manager. Keep the maintenance schedule, appliance warranties, documents, projects
 and what the house costs you in one place, on your own server. Nothing is sent to us.
