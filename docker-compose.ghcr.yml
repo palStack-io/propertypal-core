@@ -76,6 +76,8 @@ services:
       - frontend
     ports:
       - "${PORT:-80}:80"
+    volumes:
+      - app_uploads:/app/uploads:ro
     networks:
       - propertypal-network
 

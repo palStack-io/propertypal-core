@@ -59,6 +59,15 @@ else
     fi
 fi
 
+# Older versions saved documents inside the container, outside the uploads
+# volume. Move any that are still there into the volume (safe to repeat).
+python -c "
+from run import app
+from app.legacy_uploads import move_legacy_uploads
+with app.app_context():
+    move_legacy_uploads(app)
+" || echo "Warning: could not move documents from the old upload folder"
+
 # Start application based on environment
 if [ "$FLASK_ENV" = "production" ]; then
     echo "Starting production server with gunicorn..."
