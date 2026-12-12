@@ -3,7 +3,8 @@
 Every revision in migrations/versions checks what already exists before it
 changes anything, so the same command works on an empty database, on an
 install made by an older version (tables but no migration history), and on an
-install that is already up to date.
+install that is already up to date. A database stamped with a revision this
+code does not know is left alone and start-up stops.
 """
 import os
 
@@ -20,24 +21,30 @@ def known_revisions():
     return {rev.revision for rev in ScriptDirectory.from_config(config).walk_revisions()}
 
 
-def forget_unknown_revisions(engine, log=print):
-    """Drop alembic_version rows that name a revision this code does not have.
+class UnknownRevisionError(RuntimeError):
+    pass
 
-    An old image shipped a helper that generated throwaway revisions; a database
-    stamped with one would otherwise refuse to upgrade. Forgetting it is safe
-    because every revision here checks before it acts.
+
+def check_revisions(engine):
+    """Refuse to touch a database stamped with a revision this code does not have.
+
+    That happens when an older image is started on a database a newer version
+    has already upgraded. Upgrading anyway could undo or repeat newer changes,
+    so start-up stops with an explanation instead.
     """
     if not sa.inspect(engine).has_table('alembic_version'):
-        return []
+        return
     known = known_revisions()
-    with engine.begin() as conn:
+    with engine.connect() as conn:
         rows = [r[0] for r in conn.execute(sa.text('SELECT version_num FROM alembic_version'))]
-        unknown = [rev for rev in rows if rev not in known]
-        for rev in unknown:
-            conn.execute(sa.text('DELETE FROM alembic_version WHERE version_num = :rev'), {'rev': rev})
+    unknown = [rev for rev in rows if rev not in known]
     if unknown:
-        log(f"Forgot unknown migration revision(s) {', '.join(unknown)}; upgrading from the baseline")
-    return unknown
+        raise UnknownRevisionError(
+            f"The database is at migration {', '.join(unknown)}, which this version of propertyPal "
+            "does not know. It was probably upgraded by a newer version: run that version, or restore "
+            "a backup made before the upgrade. If you created that revision yourself and want this "
+            "version to take over, delete the row from the alembic_version table and start again."
+        )
 
 
 def upgrade_database(app, log=print):
@@ -45,5 +52,5 @@ def upgrade_database(app, log=print):
     from app import db
 
     with app.app_context():
-        forget_unknown_revisions(db.engine, log=log)
+        check_revisions(db.engine)
         upgrade(directory=MIGRATIONS_DIR)

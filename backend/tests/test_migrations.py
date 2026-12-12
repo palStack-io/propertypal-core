@@ -34,7 +34,8 @@ def _drop_everything(engine):
 
 def _schema_drift(engine, metadata):
     with engine.connect() as conn:
-        diffs = compare_metadata(MigrationContext.configure(conn), metadata)
+        context = MigrationContext.configure(conn, opts={'compare_type': True})
+        diffs = compare_metadata(context, metadata)
     # Tables left by older versions (tenants and friends) are kept on purpose.
     return [d for d in diffs if not (isinstance(d, tuple) and d[0] == 'remove_table')
             and not (isinstance(d, tuple) and d[0] == 'remove_column')]
@@ -117,16 +118,21 @@ def test_install_from_before_february_is_repaired_and_keeps_old_tables(bare_app)
         assert conn.execute(sa.text('SELECT is_admin FROM users')).scalar() in (True, 1)
 
 
-def test_unknown_revision_is_forgotten_then_upgraded(bare_app):
+def test_unknown_revision_stops_the_upgrade_and_changes_nothing(bare_app):
+    """A database a newer version already upgraded is not touched by this one."""
     from app import db
+    from app.db_setup import UnknownRevisionError
     db.create_all()
     with db.engine.begin() as conn:
+        conn.execute(sa.text('DROP TABLE contractors'))
         conn.execute(sa.text('CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)'))
         conn.execute(sa.text("INSERT INTO alembic_version VALUES ('a1b2c3d4e5f6')"))
 
-    _upgrade(bare_app)
+    with pytest.raises(UnknownRevisionError):
+        _upgrade(bare_app)
 
-    assert _current_revision(db.engine) == HEAD
+    assert _current_revision(db.engine) == 'a1b2c3d4e5f6'
+    assert not sa.inspect(db.engine).has_table('contractors')
 
 
 def test_upgrade_twice_is_a_no_op(bare_app):

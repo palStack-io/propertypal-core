@@ -187,7 +187,10 @@ def create_app(config_class=Config):
     app.register_blueprint(modules_bp, url_prefix='/api/modules')
     app.register_blueprint(contractors_bp, url_prefix='/api/contractors')
 
-    # Auto-seed demo accounts if DEMO_MODE is enabled
+    # Auto-seed demo accounts if DEMO_MODE is enabled. entrypoint.sh seeds once,
+    # after the migrations, and sets PROPERTYPAL_AUTO_SEED=0 for everything else.
+    if os.environ.get('PROPERTYPAL_AUTO_SEED', '1') == '0':
+        return app
     with app.app_context():
         try:
             auto_seed_demo()

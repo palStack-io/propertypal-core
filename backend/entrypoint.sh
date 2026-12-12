@@ -34,26 +34,30 @@ until PGPASSWORD=$DB_PASSWORD psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NA
 done
 echo "Database is ready!"
 
-# Create or update the schema. Every migration checks what exists first, so
-# this works on an empty database and on one made by any earlier version.
-# A failed migration stops the start-up instead of running on a half-updated schema.
+# One start-up step, in this order, in a single process:
+# 1. create or update the schema (every migration checks what exists first, so
+#    this works on an empty database and on one made by any earlier version);
+# 2. move documents older versions saved inside the container into the volume;
+# 3. seed the demo accounts when DEMO_MODE=true and the database has no users.
+# A failed migration stops the start-up. The server below does not seed again.
 export FLASK_APP=run.py
+export PROPERTYPAL_AUTO_SEED=0
 echo "Updating the database schema..."
 python -c "
 from run import app
+from app import auto_seed_demo
 from app.db_setup import upgrade_database
-upgrade_database(app)
-"
-echo "Database schema is up to date."
-
-# Older versions saved documents inside the container, outside the uploads
-# volume. Move any that are still there into the volume (safe to repeat).
-python -c "
-from run import app
 from app.legacy_uploads import move_legacy_uploads
+upgrade_database(app)
+print('Database schema is up to date.')
 with app.app_context():
-    move_legacy_uploads(app)
-" || echo "Warning: could not move documents from the old upload folder"
+    try:
+        move_legacy_uploads(app)
+    except Exception as exc:
+        # Safe to retry: the next start picks up where this one stopped.
+        print(f'Warning: could not move documents from the old upload folder: {exc}')
+    auto_seed_demo()
+"
 
 # Start application based on environment
 if [ "$FLASK_ENV" = "production" ]; then
