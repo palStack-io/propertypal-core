@@ -50,3 +50,12 @@ def test_owner_sees_own_property(client, make_user, make_property):
     make_property(user)
     res = client.get('/api/properties/', headers=headers)
     assert res.status_code == 200
+
+
+def test_database_location_in_logs_has_no_credentials():
+    from app import safe_db_location
+    shown = safe_db_location('postgresql://propertypal:s3cret-pass@db:5432/propertypal')
+    assert 's3cret-pass' not in shown
+    assert 'propertypal@' not in shown
+    assert shown == 'postgresql://db:5432/propertypal'
+    assert safe_db_location('sqlite://') == 'sqlite'

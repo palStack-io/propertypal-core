@@ -6,6 +6,7 @@ from flask_cors import CORS
 from flask_mail import Mail
 from flask_migrate import Migrate
 from config import Config
+from urllib.parse import urlsplit
 import os
 
 # Initialize extensions outside create_app function
@@ -37,6 +38,18 @@ def auto_seed_demo():
         print(f"Demo mode: Created {count} demo accounts")
     except Exception as e:
         print(f"Demo mode: Failed to seed accounts - {str(e)}")
+
+def safe_db_location(uri):
+    """Describe a database URI for logs without its user name or password."""
+    try:
+        parts = urlsplit(uri or '')
+    except ValueError:
+        return 'unknown'
+    if parts.hostname:
+        port = f":{parts.port}" if parts.port else ''
+        return f"{parts.scheme}://{parts.hostname}{port}{parts.path}"
+    return parts.scheme or 'unknown'
+
 
 PLACEHOLDER_SECRETS = {
     '', 'you-should-change-this-in-production', 'jwt-secret-key-change-in-production',
@@ -72,11 +85,11 @@ def create_app(config_class=Config):
     # Explicitly check and set SQLALCHEMY_DATABASE_URI from environment
     if os.environ.get('SQLALCHEMY_DATABASE_URI'):
         app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('SQLALCHEMY_DATABASE_URI')
-        print(f"Using DB URI from env: {app.config['SQLALCHEMY_DATABASE_URI']}")
+        print(f"Using database from env: {safe_db_location(app.config['SQLALCHEMY_DATABASE_URI'])}")
     elif not app.config.get('SQLALCHEMY_DATABASE_URI'):
         # Fallback to a default if neither config nor env provides it
         app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://propertypal:propertypal@db:5432/propertypal'
-        print(f"Using default DB URI: {app.config['SQLALCHEMY_DATABASE_URI']}")
+        print(f"Using default database: {safe_db_location(app.config['SQLALCHEMY_DATABASE_URI'])}")
     
     if os.environ.get('UPLOAD_FOLDER'):
         app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER')

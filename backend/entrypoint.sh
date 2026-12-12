@@ -13,7 +13,8 @@ if [ -z "$DATABASE_URL" ]; then
     export DATABASE_URL="postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
 fi
 
-echo "Using database connection: $DATABASE_URL"
+# Log where the database is, never the user name or password in the URL
+echo "Using database: $(echo "$DATABASE_URL" | sed -E 's#//[^/]*@#//#')"
 export SQLALCHEMY_DATABASE_URI=$DATABASE_URL
 
 # Wait for PostgreSQL to be ready with better error handling
