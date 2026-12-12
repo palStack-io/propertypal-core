@@ -1,4 +1,4 @@
-"""A password reset or change ends existing sessions."""
+"""A password reset or change ends existing sessions; an email change needs the password."""
 from flask_jwt_extended import create_access_token
 
 from app import db
@@ -65,3 +65,27 @@ def test_token_for_a_deleted_account_is_refused(app, client, make_user):
     db.session.delete(user)
     db.session.commit()
     assert client.get('/api/auth/me', headers=headers).status_code == 401
+
+
+def test_email_change_needs_the_current_password(client, make_user):
+    _, headers = make_user(email='owner@example.com', password='first password')
+
+    res = client.put('/api/users/profile', headers=headers, json={'email': 'new@example.com'})
+    assert res.status_code == 403
+    res = client.put('/api/users/profile', headers=headers,
+                     json={'email': 'new@example.com', 'current_password': 'wrong password'})
+    assert res.status_code == 403
+    assert client.get('/api/users/profile', headers=headers).get_json()['email'] == 'owner@example.com'
+
+    res = client.put('/api/users/profile', headers=headers,
+                     json={'email': 'new@example.com', 'current_password': 'first password'})
+    assert res.status_code == 200
+    assert res.get_json()['user']['email'] == 'new@example.com'
+
+
+def test_other_profile_fields_need_no_password(client, make_user):
+    _, headers = make_user(email='owner@example.com')
+    res = client.put('/api/users/profile', headers=headers,
+                     json={'email': 'owner@example.com', 'first_name': 'Sam'})
+    assert res.status_code == 200
+    assert res.get_json()['user']['first_name'] == 'Sam'

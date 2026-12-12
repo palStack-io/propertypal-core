@@ -48,8 +48,11 @@ def update_profile():
     if 'phone' in data:
         user.phone = data['phone']
     
-    # Update email only if it's different and not already taken
+    # Update email only if it's different and not already taken. Changing the
+    # sign-in address needs the current password.
     if 'email' in data and data['email'] != user.email:
+        if not data.get('current_password') or not user.verify_password(data['current_password']):
+            return jsonify({"error": "Enter your current password to change your email address"}), 403
         existing_user = User.query.filter_by(email=data['email']).first()
         if existing_user:
             return jsonify({"error": "Email already in use"}), 400
