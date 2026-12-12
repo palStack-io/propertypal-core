@@ -60,12 +60,6 @@ logs/
 *.iws
 *.ipr
 
-# SQLAlchemy migrations
-migrations/versions/
-!migrations/README
-!migrations/script.py.mako
-!migrations/env.py
-!migrations/alembic.ini
 
 # Docker
 .dockerignore

@@ -2,7 +2,7 @@
 
 The suite runs against an in-memory SQLite database by default, so it needs no
 services. Set TEST_DATABASE_URL to a throwaway Postgres database to run the same
-tests against Postgres (the migration tests need Postgres and skip without it).
+tests, migrations included, against Postgres (CI does both).
 """
 import os
 import sys
