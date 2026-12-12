@@ -29,6 +29,7 @@
 !docker-entrypoint.sh
 !backend/entrypoint.sh
 !frontend/docker-entrypoint.sh
+!scripts/setup-env.sh
 
 # Python
 __pycache__/
