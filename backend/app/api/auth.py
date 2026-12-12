@@ -3,7 +3,7 @@ from flask_jwt_extended import create_access_token, create_refresh_token, jwt_re
 from werkzeug.security import generate_password_hash, check_password_hash
 from app.models.user import User
 from app.models.settings import Settings
-from app import db
+from app import db, limiter
 from app.services.email_service import send_password_reset_email,send_welcome_email,send_verification_email
 import os
 import secrets
@@ -24,6 +24,7 @@ CORE_CAPABILITIES = {
 
 
 @auth_bp.route('/register', methods=['POST'])
+@limiter.limit("5 per minute")
 def register():
     """Register a new user - PropertyPal Core (Single User)
 
@@ -84,6 +85,7 @@ def register():
     }), 201
 
 @auth_bp.route('/login', methods=['POST'])
+@limiter.limit("10 per minute")
 def login():
     """Authenticate user and return JWT token"""
     data = request.get_json()
@@ -154,6 +156,7 @@ def get_user():
     }), 200
 
 @auth_bp.route('/forgot-password', methods=['POST'])
+@limiter.limit("5 per minute")
 def forgot_password():
     """Generate a password reset token and send reset email"""
     data = request.get_json()
@@ -192,6 +195,7 @@ def forgot_password():
     }), 200
 
 @auth_bp.route('/reset-password', methods=['POST'])
+@limiter.limit("5 per minute")
 def reset_password():
     """Reset user password using token"""
     data = request.get_json()
@@ -220,6 +224,7 @@ def reset_password():
     }), 200
 
 @auth_bp.route('/verify-email', methods=['POST'])
+@limiter.limit("10 per minute")
 def verify_email():
     """Verify user email with token"""
     data = request.get_json()
@@ -264,6 +269,7 @@ def demo_status():
     }), 200
 
 @auth_bp.route('/resend-verification', methods=['POST'])
+@limiter.limit("5 per minute")
 def resend_verification():
     """Resend verification email"""
     data = request.get_json()
