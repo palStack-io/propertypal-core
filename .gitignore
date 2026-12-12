@@ -116,9 +116,6 @@ uploads/
 logs/
 *.log
 
-# DB migration files (keep structure, ignore versions)
-migrations/versions/*
-!migrations/versions/.gitkeep
 
 # OS specific files
 .DS_Store

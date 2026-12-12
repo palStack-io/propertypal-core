@@ -102,7 +102,8 @@ def create_app(config_class=Config):
     # Initialize extensions with app
     db.init_app(app)
     jwt.init_app(app)
-    migrate.init_app(app, db)
+    from app.db_setup import MIGRATIONS_DIR
+    migrate.init_app(app, db, directory=MIGRATIONS_DIR)
     
     # Correct CORS configuration - don't use both CORS(app) and @app.after_request
     '''CORS(app, resources={r"/api/*": {
