@@ -29,7 +29,8 @@ class Config:
     MAIL_USE_SSL = os.environ.get('MAIL_USE_SSL', 'false').lower() == 'true'
     MAIL_USERNAME = os.environ.get('MAIL_USERNAME')
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD')
-    MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER') or 'support@palstack.io'
+    # The From address. Falls back to the SMTP user name; with neither set, no mail is sent.
+    MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER') or os.environ.get('MAIL_USERNAME') or None
     
     # AWS S3 settings for document storage
     AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID')

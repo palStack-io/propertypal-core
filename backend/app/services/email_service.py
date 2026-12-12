@@ -13,13 +13,19 @@ def send_async_email(app, msg):
 def send_email(subject, recipients, html_body, sender=None):
     """Send an email"""
     app = current_app._get_current_object()
-    msg = Message(subject, 
-                 sender=sender or current_app.config['MAIL_DEFAULT_SENDER'],
+    sender = sender or current_app.config.get('MAIL_DEFAULT_SENDER') or current_app.config.get('MAIL_USERNAME')
+    if not sender:
+        current_app.logger.warning(
+            "Email not sent (%s): set MAIL_DEFAULT_SENDER or MAIL_USERNAME to send mail", subject)
+        return False
+    msg = Message(subject,
+                 sender=sender,
                  recipients=recipients)
     msg.html = html_body
     
     # Send email asynchronously to not block the request
     Thread(target=send_async_email, args=(app, msg)).start()
+    return True
 
 def get_frontend_url():
     """Helper function to get the configured frontend URL"""
