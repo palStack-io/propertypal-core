@@ -9,6 +9,8 @@
 !CHANGELOG.md
 !LICENSE.md
 !CONTRIBUTING.md
+!COMMERCIAL.md
+!TRADEMARKS.md
 !docs/**/*.md
 
 # Ignore temp/generated docs
