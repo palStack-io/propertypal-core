@@ -44,9 +44,11 @@ def move_legacy_uploads(app, legacy_root=None, log=print):
 
     prefix = legacy_root + os.sep
     updated = 0
-    for document in Document.query.filter(Document.file_path.like(prefix + '%')).all():
-        document.file_path = os.path.join(new_root, document.file_path[len(prefix):])
-        updated += 1
+    # Compared in Python, not with SQL LIKE, so _ and % in a path are not wildcards
+    for document in Document.query.all():
+        if document.file_path and document.file_path.startswith(prefix):
+            document.file_path = os.path.join(new_root, document.file_path[len(prefix):])
+            updated += 1
     if updated:
         db.session.commit()
 

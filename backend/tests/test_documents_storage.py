@@ -118,3 +118,27 @@ def test_an_existing_file_in_the_volume_is_not_overwritten(app, tmp_path, make_u
     assert moved == 0
     with open(target, 'rb') as fh:
         assert fh.read() == b'rescued copy'
+
+
+def test_default_old_folder_is_inside_the_app_package(app):
+    from app.legacy_uploads import default_legacy_root
+    assert default_legacy_root(app) == os.path.join(app.root_path, 'uploads')
+    assert os.path.abspath(default_legacy_root(app)) != os.path.abspath(app.config['UPLOAD_FOLDER'])
+
+
+def test_rows_outside_the_old_folder_are_left_alone(app, tmp_path, make_user, make_property):
+    """A path that only looks like the old folder (SQL wildcard characters) is not touched."""
+    from app.legacy_uploads import move_legacy_uploads
+
+    user, _ = make_user()
+    prop = make_property(user)
+    legacy_root = str(tmp_path / 'old_uploads')
+    lookalike = str(tmp_path / 'oldXuploads' / 'doc.pdf')
+    doc = Document(user_id=user.id, property_id=prop.id, title='Other', file_path=lookalike,
+                   file_type='application/pdf', file_size=1, category='legal')
+    db.session.add(doc)
+    db.session.commit()
+
+    assert move_legacy_uploads(app, legacy_root=legacy_root, log=lambda *_: None) == (0, 0)
+    db.session.refresh(doc)
+    assert doc.file_path == lookalike
