@@ -10,6 +10,13 @@ from datetime import datetime
 # Create blueprint for checklist routes
 checklist_bp = Blueprint('maintenance_checklist', __name__, url_prefix='/api/maintenance/checklist')
 
+
+def _owns_property(user_id, property_id):
+    """True when property_id is empty or names a property this user owns."""
+    if property_id in (None, ''):
+        return True
+    return Property.query.filter_by(id=property_id, user_id=user_id).first() is not None
+
 @checklist_bp.route('/<season>', methods=['GET'])
 @jwt_required()
 def get_seasonal_checklist(season):
@@ -28,8 +35,9 @@ def get_seasonal_checklist(season):
         if not property:
             return jsonify({"error": "Property not found"}), 404
 
-        # Build the query for this property
+        # Build the query for this property (only this user's items)
         query = MaintenanceChecklistItem.query.filter_by(
+            user_id=current_user_id,
             property_id=property_id,
             season=season
         )
@@ -79,8 +87,8 @@ def get_all_checklists():
         if not property:
             return jsonify({"error": "Property not found"}), 404
 
-        # Build the query for this property
-        query = MaintenanceChecklistItem.query.filter_by(property_id=property_id)
+        # Build the query for this property (only this user's items)
+        query = MaintenanceChecklistItem.query.filter_by(user_id=current_user_id, property_id=property_id)
     else:
         # Get checklist items for the user
         query = MaintenanceChecklistItem.query.filter_by(user_id=current_user_id)
@@ -148,6 +156,9 @@ def create_checklist_item():
     valid_seasons = ['Spring', 'Summer', 'Fall', 'Winter']
     if data.get('season') not in valid_seasons:
         return jsonify({"error": "Invalid season. Must be one of: Spring, Summer, Fall, Winter"}), 400
+
+    if not _owns_property(current_user_id, data.get('property_id')):
+        return jsonify({"error": "Property not found"}), 404
 
     # Create new checklist item
     new_item = MaintenanceChecklistItem(
@@ -224,7 +235,10 @@ def update_checklist_item(item_id):
     if not item:
         return jsonify({"error": "Checklist item not found or access denied"}), 404
 
-    data = request.get_json()
+    data = request.get_json() or {}
+
+    if 'property_id' in data and not _owns_property(current_user_id, data['property_id']):
+        return jsonify({"error": "Property not found"}), 404
 
     # Update fields if provided
     if 'task' in data:
@@ -337,6 +351,9 @@ def reset_seasonal_checklist(season):
     valid_seasons = ['Spring', 'Summer', 'Fall', 'Winter']
     if season not in valid_seasons:
         return jsonify({"error": "Invalid season. Must be one of: Spring, Summer, Fall, Winter"}), 400
+
+    if not _owns_property(current_user_id, property_id):
+        return jsonify({"error": "Property not found"}), 404
 
     # Delete existing checklist items for this season and property
     query = MaintenanceChecklistItem.query.filter_by(
