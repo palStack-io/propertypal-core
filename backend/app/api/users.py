@@ -1,6 +1,6 @@
 # api/users.py
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity
+from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token, create_refresh_token
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
 from app.models.user import User
@@ -37,7 +37,7 @@ def update_profile():
     if not user:
         return jsonify({"error": "User not found"}), 404
     
-    data = request.get_json()
+    data = request.get_json() or {}
     
     if 'first_name' in data:
         user.first_name = data['first_name']
@@ -91,8 +91,13 @@ def update_password():
     if problem:
         return jsonify({"error": problem}), 400
     
-    # Update password
+    # Update password. Every other session ends because its tokens carry the old
+    # password's fingerprint; this one continues with the new tokens below.
     user.password = data.get('new_password')
     db.session.commit()
-    
-    return jsonify({"message": "Password updated successfully"}), 200
+
+    return jsonify({
+        "message": "Password updated successfully",
+        "access_token": create_access_token(identity=str(user.id)),
+        "refresh_token": create_refresh_token(identity=str(user.id)),
+    }), 200

@@ -22,6 +22,9 @@ mail = Mail()
 # to share them between workers or containers.
 limiter = Limiter(key_func=get_remote_address, default_limits=[])
 
+from app.utils.session_guard import init_session_guard  # noqa: E402
+init_session_guard(jwt)
+
 def auto_seed_demo():
     """Auto-seed demo accounts if DEMO_MODE is enabled and no users exist"""
     from app.models.user import User
