@@ -36,7 +36,10 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv('UPLOAD_FOLDER', str(tmp_path / 'uploads'))
     from app import create_app, db
 
+    from app import limiter
+
     app = create_app(TestConfig)
+    limiter.reset()
     with app.app_context():
         db.create_all()
         yield app

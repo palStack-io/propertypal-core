@@ -58,7 +58,7 @@ const SignupForm = () => {
       setRegistrationSuccess(true);
 
       // Check if this is the first user (requires property setup)
-      if (response.is_first_user && response.requires_property_setup) {
+      if (response.access_token && response.requires_property_setup) {
         // Store the tokens if they were returned (auto-login)
         if (response.access_token) {
           localStorage.setItem('accessToken', response.access_token);

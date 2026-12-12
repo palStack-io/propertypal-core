@@ -3,14 +3,30 @@ from flask_jwt_extended import create_access_token, create_refresh_token, jwt_re
 from werkzeug.security import generate_password_hash, check_password_hash
 from app.models.user import User
 from app.models.settings import Settings
-from app import db
+from app import db, limiter
 from app.services.email_service import send_password_reset_email,send_welcome_email,send_verification_email
+import hashlib
 import os
 import secrets
 from datetime import datetime, timedelta
 
 # Create blueprint
 auth_bp = Blueprint('auth', __name__)
+
+
+MIN_PASSWORD_LENGTH = 8
+
+
+def password_problem(password):
+    """Return an error message when a new password is too short, else None."""
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
+        return f"Password must be at least {MIN_PASSWORD_LENGTH} characters long"
+    return None
+
+
+def hash_token(token):
+    """Reset and verification tokens are stored as SHA-256 hashes; the raw token only goes in the email."""
+    return hashlib.sha256(token.encode()).hexdigest()
 
 # Only declare features that core actually supports. Any key absent here is treated
 # as False by the client, so new premium features need no changes in core.
@@ -24,6 +40,7 @@ CORE_CAPABILITIES = {
 
 
 @auth_bp.route('/register', methods=['POST'])
+@limiter.limit("5 per minute")
 def register():
     """Register a new user - PropertyPal Core (Single User)
 
@@ -35,6 +52,10 @@ def register():
     # Check if required fields are provided
     if not data or not data.get('email') or not data.get('password'):
         return jsonify({"error": "Email and password are required"}), 400
+
+    problem = password_problem(data.get('password'))
+    if problem:
+        return jsonify({"error": problem}), 400
 
     # Check if email already exists
     existing_user = User.query.filter_by(email=data.get('email')).first()
@@ -50,7 +71,12 @@ def register():
             "single_user_mode": True
         }), 403
 
-    # First user registration - property owner
+    # The first account is the owner and is trusted as it is created. Accounts added
+    # later (ALLOW_REGISTRATION=true) confirm their address by email unless
+    # SKIP_EMAIL_VERIFICATION=true.
+    is_first_user = existing_user_count == 0
+    verified = is_first_user or current_app.config.get('SKIP_EMAIL_VERIFICATION', False)
+
     new_user = User(
         email=data.get('email'),
         first_name=data.get('first_name', 'Admin'),
@@ -58,9 +84,15 @@ def register():
         phone=data.get('phone', ''),
         role='admin',
         is_admin=True,
-        email_verified=True  # Auto-verify first user
+        email_verified=verified,
     )
     new_user.password = data.get('password')
+
+    verification_token = None
+    if not verified:
+        verification_token = secrets.token_urlsafe(32)
+        new_user.verification_token = hash_token(verification_token)
+        new_user.verification_token_expiry = datetime.utcnow() + timedelta(hours=24)
 
     db.session.add(new_user)
     db.session.commit()
@@ -70,20 +102,32 @@ def register():
     db.session.add(settings)
     db.session.commit()
 
-    # Auto-login first user by providing tokens
+    if not verified:
+        frontend_url = current_app.config.get('FRONTEND_URL', 'http://localhost:3000')
+        send_verification_email(new_user, f"{frontend_url}/verify-email?token={verification_token}")
+        return jsonify({
+            "message": "Account created. Check your email for a link to confirm your address, then sign in.",
+            "user_id": new_user.id,
+            "is_first_user": False,
+            "requires_property_setup": False,
+            "requires_email_verification": True,
+        }), 201
+
+    # Sign the new account straight in
     access_token = create_access_token(identity=str(new_user.id))
     refresh_token = create_refresh_token(identity=str(new_user.id))
 
     return jsonify({
         "message": "Account created successfully. Please create your property.",
         "user_id": new_user.id,
-        "is_first_user": True,
+        "is_first_user": is_first_user,
         "requires_property_setup": True,
         "access_token": access_token,
         "refresh_token": refresh_token
     }), 201
 
 @auth_bp.route('/login', methods=['POST'])
+@limiter.limit("10 per minute")
 def login():
     """Authenticate user and return JWT token"""
     data = request.get_json()
@@ -97,10 +141,9 @@ def login():
     if not user or not user.verify_password(data.get('password')):
         return jsonify({"error": "Invalid credentials"}), 401
     
-    # Check if email is verified (skip in development/demo mode or if explicitly disabled)
-    skip_verification = current_app.config.get('DEBUG', False) or \
-                       current_app.config.get('SKIP_EMAIL_VERIFICATION', False) or \
-                       current_app.config.get('DEMO_MODE', False)
+    # Unverified accounts may sign in only when SKIP_EMAIL_VERIFICATION=true.
+    # DEBUG and DEMO_MODE do not change this (the demo config sets the flag itself).
+    skip_verification = current_app.config.get('SKIP_EMAIL_VERIFICATION', False)
 
     if not skip_verification and not user.email_verified:
         return jsonify({"error": "Please verify your email address before logging in", "email_verified": False}), 401
@@ -154,6 +197,7 @@ def get_user():
     }), 200
 
 @auth_bp.route('/forgot-password', methods=['POST'])
+@limiter.limit("5 per minute")
 def forgot_password():
     """Generate a password reset token and send reset email"""
     data = request.get_json()
@@ -175,8 +219,8 @@ def forgot_password():
     # Set token expiry (60 minutes from now)
     reset_token_expiry = datetime.utcnow() + timedelta(minutes=60)
     
-    # Save token to user
-    user.reset_token = reset_token
+    # Save only the token's hash
+    user.reset_token = hash_token(reset_token)
     user.reset_token_expiry = reset_token_expiry
     db.session.commit()
     
@@ -192,15 +236,20 @@ def forgot_password():
     }), 200
 
 @auth_bp.route('/reset-password', methods=['POST'])
+@limiter.limit("5 per minute")
 def reset_password():
     """Reset user password using token"""
     data = request.get_json()
     
     if not data or not data.get('token') or not data.get('password'):
         return jsonify({"error": "Token and new password are required"}), 400
+
+    problem = password_problem(data.get('password'))
+    if problem:
+        return jsonify({"error": problem}), 400
     
-    # Find user with this token
-    user = User.query.filter_by(reset_token=data.get('token')).first()
+    # Find user by the token's hash
+    user = User.query.filter_by(reset_token=hash_token(str(data.get('token')))).first()
     
     # Check if user exists and token is valid/not expired
     if not user or not user.reset_token_expiry or user.reset_token_expiry < datetime.utcnow():
@@ -220,6 +269,7 @@ def reset_password():
     }), 200
 
 @auth_bp.route('/verify-email', methods=['POST'])
+@limiter.limit("10 per minute")
 def verify_email():
     """Verify user email with token"""
     data = request.get_json()
@@ -227,8 +277,8 @@ def verify_email():
     if not data or not data.get('token'):
         return jsonify({"error": "Verification token is required"}), 400
     
-    # Find user with this verification token
-    user = User.query.filter_by(verification_token=data.get('token')).first()
+    # Find user by the token's hash
+    user = User.query.filter_by(verification_token=hash_token(str(data.get('token')))).first()
     
     # Check if user exists and token is valid/not expired
     if not user or not user.verification_token_expiry or user.verification_token_expiry < datetime.utcnow():
@@ -264,6 +314,7 @@ def demo_status():
     }), 200
 
 @auth_bp.route('/resend-verification', methods=['POST'])
+@limiter.limit("5 per minute")
 def resend_verification():
     """Resend verification email"""
     data = request.get_json()
@@ -281,7 +332,7 @@ def resend_verification():
     
     # Generate new verification token
     verification_token = secrets.token_urlsafe(32)
-    user.verification_token = verification_token
+    user.verification_token = hash_token(verification_token)
     user.verification_token_expiry = datetime.utcnow() + timedelta(hours=24)
     
     db.session.commit()

@@ -4,6 +4,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
 from app.models.user import User
+from app.api.auth import password_problem
 from app.models.settings import Settings  # You'll need to create this model
 
 users_bp = Blueprint('users', __name__)
@@ -85,6 +86,10 @@ def update_password():
     # Verify current password
     if not user.verify_password(data.get('current_password')):
         return jsonify({"error": "Current password is incorrect"}), 401
+
+    problem = password_problem(data.get('new_password'))
+    if problem:
+        return jsonify({"error": problem}), 400
     
     # Update password
     user.password = data.get('new_password')

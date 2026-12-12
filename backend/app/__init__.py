@@ -5,6 +5,9 @@ from flask_jwt_extended import JWTManager
 from flask_cors import CORS
 from flask_mail import Mail
 from flask_migrate import Migrate
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from urllib.parse import urlsplit
 import os
@@ -14,6 +17,10 @@ db = SQLAlchemy()
 jwt = JWTManager()
 migrate = Migrate()
 mail = Mail()
+# Rate limits for the sign-in, sign-up and reset endpoints. Counts are kept in
+# memory per gunicorn worker; set RATELIMIT_STORAGE_URI (for example redis://...)
+# to share them between workers or containers.
+limiter = Limiter(key_func=get_remote_address, default_limits=[])
 
 def auto_seed_demo():
     """Auto-seed demo accounts if DEMO_MODE is enabled and no users exist"""
@@ -98,10 +105,20 @@ def create_app(config_class=Config):
         app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'uploads')
         print(f"Using default upload folder: {app.config['UPLOAD_FOLDER']}")
         
+    app.config.setdefault('RATELIMIT_STORAGE_URI', os.environ.get('RATELIMIT_STORAGE_URI', 'memory://'))
+
+    # The client address comes from X-Forwarded-For, trusting only as many hops as
+    # there are proxies in front of the backend (1 = the bundled nginx). Rate limits
+    # are counted per address, so this must match the deployment.
+    proxy_count = int(os.environ.get('TRUSTED_PROXY_COUNT', '1') or 0)
+    if proxy_count > 0:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxy_count)
+
     app.url_map.strict_slashes = False
     # Initialize extensions with app
     db.init_app(app)
     jwt.init_app(app)
+    limiter.init_app(app)
     from app.db_setup import MIGRATIONS_DIR
     migrate.init_app(app, db, directory=MIGRATIONS_DIR)
     
