@@ -5,12 +5,18 @@ from app.models.user import User
 from app.models.settings import Settings
 from app import db, limiter
 from app.services.email_service import send_password_reset_email,send_welcome_email,send_verification_email
+import hashlib
 import os
 import secrets
 from datetime import datetime, timedelta
 
 # Create blueprint
 auth_bp = Blueprint('auth', __name__)
+
+
+def hash_token(token):
+    """Reset and verification tokens are stored as SHA-256 hashes; the raw token only goes in the email."""
+    return hashlib.sha256(token.encode()).hexdigest()
 
 # Only declare features that core actually supports. Any key absent here is treated
 # as False by the client, so new premium features need no changes in core.
@@ -178,8 +184,8 @@ def forgot_password():
     # Set token expiry (60 minutes from now)
     reset_token_expiry = datetime.utcnow() + timedelta(minutes=60)
     
-    # Save token to user
-    user.reset_token = reset_token
+    # Save only the token's hash
+    user.reset_token = hash_token(reset_token)
     user.reset_token_expiry = reset_token_expiry
     db.session.commit()
     
@@ -203,8 +209,8 @@ def reset_password():
     if not data or not data.get('token') or not data.get('password'):
         return jsonify({"error": "Token and new password are required"}), 400
     
-    # Find user with this token
-    user = User.query.filter_by(reset_token=data.get('token')).first()
+    # Find user by the token's hash
+    user = User.query.filter_by(reset_token=hash_token(str(data.get('token')))).first()
     
     # Check if user exists and token is valid/not expired
     if not user or not user.reset_token_expiry or user.reset_token_expiry < datetime.utcnow():
@@ -232,8 +238,8 @@ def verify_email():
     if not data or not data.get('token'):
         return jsonify({"error": "Verification token is required"}), 400
     
-    # Find user with this verification token
-    user = User.query.filter_by(verification_token=data.get('token')).first()
+    # Find user by the token's hash
+    user = User.query.filter_by(verification_token=hash_token(str(data.get('token')))).first()
     
     # Check if user exists and token is valid/not expired
     if not user or not user.verification_token_expiry or user.verification_token_expiry < datetime.utcnow():
@@ -287,7 +293,7 @@ def resend_verification():
     
     # Generate new verification token
     verification_token = secrets.token_urlsafe(32)
-    user.verification_token = verification_token
+    user.verification_token = hash_token(verification_token)
     user.verification_token_expiry = datetime.utcnow() + timedelta(hours=24)
     
     db.session.commit()
