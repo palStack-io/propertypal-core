@@ -307,9 +307,9 @@ def demo_status():
     return jsonify({
         "demo_mode": is_demo,
         "demo_accounts": [
-            {"email": "demo@propertypal.com", "name": "Demo User"},
-            {"email": "demo2@propertypal.com", "name": "Jane Smith"},
-            {"email": "demo3@propertypal.com", "name": "Mike Johnson"}
+            {"email": "demo@example.com", "name": "Demo User"},
+            {"email": "demo2@example.com", "name": "Jane Smith"},
+            {"email": "demo3@example.com", "name": "Mike Johnson"}
         ] if is_demo else []
     }), 200
 

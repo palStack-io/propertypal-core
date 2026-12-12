@@ -29,7 +29,7 @@ const useDemoMode = () => {
           const userData = JSON.parse(user);
           // Check if email is a demo account
           const isDemo = userData.email && userData.email.startsWith('demo') &&
-                        userData.email.endsWith('@propertypal.com');
+                        userData.email.endsWith('@example.com');
           setIsDemoMode(isDemo);
           return isDemo;
         } catch (e) {

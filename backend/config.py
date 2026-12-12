@@ -13,7 +13,6 @@ class Config:
 
     # Demo mode settings
     DEMO_MODE = os.environ.get('DEMO_MODE', 'false').lower() == 'true'
-    DEMO_SESSION_TIMEOUT = int(os.environ.get('DEMO_SESSION_TIMEOUT', 600))  # 10 minutes default
 
     # Email verification override (for dev/demo)
     SKIP_EMAIL_VERIFICATION = os.environ.get('SKIP_EMAIL_VERIFICATION', 'false').lower() == 'true'
@@ -29,14 +28,9 @@ class Config:
     MAIL_USE_SSL = os.environ.get('MAIL_USE_SSL', 'false').lower() == 'true'
     MAIL_USERNAME = os.environ.get('MAIL_USERNAME')
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD')
-    MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER') or 'support@palstack.io'
+    # The From address. Falls back to the SMTP user name; with neither set, no mail is sent.
+    MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER') or os.environ.get('MAIL_USERNAME') or None
     
-    # AWS S3 settings for document storage
-    AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID')
-    AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY')
-    AWS_REGION = os.environ.get('AWS_REGION') or 'us-east-1'
-    S3_BUCKET = os.environ.get('S3_BUCKET') or 'propertypal-documents'
-
     # for emails 
     FRONTEND_URL = os.environ.get('FRONTEND_URL') or 'http://localhost:3000'
 
@@ -54,9 +48,7 @@ class DevelopmentConfig(Config):
         basedir = os.path.abspath(os.path.dirname(__file__))
         SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
             'sqlite:///' + os.path.join(basedir, 'app.db')
-    
-    # Use local file storage instead of S3 in development
-    USE_S3 = False
+
 
 
 class TestingConfig(Config):
@@ -72,7 +64,6 @@ class ProductionConfig(Config):
     """Production configuration"""
     DEBUG = False
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL')
-    USE_S3 = True
 
 
 class DemoConfig(Config):
@@ -83,4 +74,3 @@ class DemoConfig(Config):
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=10)  # Short session for demo
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
         'postgresql://propertypal:propertypal@db:5432/propertypal_demo'
-    USE_S3 = False  # Use local storage for demo

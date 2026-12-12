@@ -10,9 +10,16 @@ cd backend
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+export FLASK_APP=run.py
 flask db upgrade
 python run.py
 ```
+
+Tests: `python -m pytest` (in-memory SQLite). Set `TEST_DATABASE_URL` to a throwaway Postgres
+database to run them against Postgres.
+
+Schema changes go in a new file under `migrations/versions/` (`flask db migrate -m "..."`, then
+review it). The container runs every pending migration when it starts.
 
 Environment variables are documented in [`../.env.example`](../.env.example).
 
@@ -27,5 +34,3 @@ Environment variables are documented in [`../.env.example`](../.env.example).
 | Script | Purpose |
 |--------|---------|
 | `seed_demo_accounts.py` | Creates the demo accounts; runs on startup when `DEMO_MODE=true` |
-| `setup_single_user.py` | Interactive: creates the single admin account if no users exist |
-| `reset_app.py` | Development reset: `--db`, `--uploads`, or `--all` (add `--force` to skip the prompt) |
