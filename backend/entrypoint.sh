@@ -34,30 +34,17 @@ until PGPASSWORD=$DB_PASSWORD psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NA
 done
 echo "Database is ready!"
 
-# Check if we need to initialize the database
-DB_TABLES=$(PGPASSWORD=$DB_PASSWORD psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public'" | tr -d ' ')
-
-echo "Found $DB_TABLES tables in database"
-
-# For fresh databases, create tables directly from models
-if [ $DB_TABLES -lt 5 ]; then
-    echo "Database appears to be empty. Creating tables from models..."
-    python -c "
-from app import create_app, db
-app = create_app()
-with app.app_context():
-    db.create_all()
-    print('Tables created successfully!')
+# Create or update the schema. Every migration checks what exists first, so
+# this works on an empty database and on one made by any earlier version.
+# A failed migration stops the start-up instead of running on a half-updated schema.
+export FLASK_APP=run.py
+echo "Updating the database schema..."
+python -c "
+from run import app
+from app.db_setup import upgrade_database
+upgrade_database(app)
 "
-    echo "Database initialized!"
-else
-    echo "Database already has tables, checking migrations..."
-    # Only run migrations if migrations folder exists and has versions
-    if [ -d "migrations/versions" ] && [ "$(ls -A migrations/versions 2>/dev/null)" ]; then
-        echo "Applying any pending migrations..."
-        flask db upgrade || echo "Migration failed, but continuing..."
-    fi
-fi
+echo "Database schema is up to date."
 
 # Older versions saved documents inside the container, outside the uploads
 # volume. Move any that are still there into the volume (safe to repeat).

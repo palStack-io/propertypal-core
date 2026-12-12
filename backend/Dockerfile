@@ -15,26 +15,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Create the improved init_db.sh script
-RUN echo '#!/bin/bash \n\
-set -e \n\
-cd /app \n\
-echo "Checking database migration state..." \n\
-# First, try to clean up the alembic_version table directly \n\
-PGPASSWORD=$POSTGRES_PASSWORD psql -h $DATABASE_HOST -p ${DATABASE_PORT:-5432} -U $POSTGRES_USER -d $POSTGRES_DB -c "DROP TABLE IF EXISTS alembic_version;" || echo "Couldn'\''t drop alembic_version table, continuing..." \n\
-echo "Removing any existing migrations..." \n\
-rm -rf migrations \n\
-echo "Initializing fresh migrations..." \n\
-flask db init \n\
-# Create empty initial migration to match current state \n\
-echo "Creating initial migration that matches current database state..." \n\
-flask db migrate --message "Initial schema creation" \n\
-# Mark it as applied without making any actual changes to the database \n\
-echo "Marking migration as applied..." \n\
-flask db stamp head \n\
-echo "Migration reset complete!" \n\
-' > /app/init_db.sh && chmod +x /app/init_db.sh
-
 # Copy requirements first for better caching
 COPY requirements.txt .
 
