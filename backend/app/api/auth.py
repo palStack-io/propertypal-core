@@ -71,7 +71,12 @@ def register():
             "single_user_mode": True
         }), 403
 
-    # First user registration - property owner
+    # The first account is the owner and is trusted as it is created. Accounts added
+    # later (ALLOW_REGISTRATION=true) confirm their address by email unless
+    # SKIP_EMAIL_VERIFICATION=true.
+    is_first_user = existing_user_count == 0
+    verified = is_first_user or current_app.config.get('SKIP_EMAIL_VERIFICATION', False)
+
     new_user = User(
         email=data.get('email'),
         first_name=data.get('first_name', 'Admin'),
@@ -79,9 +84,15 @@ def register():
         phone=data.get('phone', ''),
         role='admin',
         is_admin=True,
-        email_verified=True  # Auto-verify first user
+        email_verified=verified,
     )
     new_user.password = data.get('password')
+
+    verification_token = None
+    if not verified:
+        verification_token = secrets.token_urlsafe(32)
+        new_user.verification_token = hash_token(verification_token)
+        new_user.verification_token_expiry = datetime.utcnow() + timedelta(hours=24)
 
     db.session.add(new_user)
     db.session.commit()
@@ -91,14 +102,25 @@ def register():
     db.session.add(settings)
     db.session.commit()
 
-    # Auto-login first user by providing tokens
+    if not verified:
+        frontend_url = current_app.config.get('FRONTEND_URL', 'http://localhost:3000')
+        send_verification_email(new_user, f"{frontend_url}/verify-email?token={verification_token}")
+        return jsonify({
+            "message": "Account created. Check your email for a link to confirm your address, then sign in.",
+            "user_id": new_user.id,
+            "is_first_user": False,
+            "requires_property_setup": False,
+            "requires_email_verification": True,
+        }), 201
+
+    # Sign the new account straight in
     access_token = create_access_token(identity=str(new_user.id))
     refresh_token = create_refresh_token(identity=str(new_user.id))
 
     return jsonify({
         "message": "Account created successfully. Please create your property.",
         "user_id": new_user.id,
-        "is_first_user": True,
+        "is_first_user": is_first_user,
         "requires_property_setup": True,
         "access_token": access_token,
         "refresh_token": refresh_token
@@ -119,10 +141,9 @@ def login():
     if not user or not user.verify_password(data.get('password')):
         return jsonify({"error": "Invalid credentials"}), 401
     
-    # Check if email is verified (skip in development/demo mode or if explicitly disabled)
-    skip_verification = current_app.config.get('DEBUG', False) or \
-                       current_app.config.get('SKIP_EMAIL_VERIFICATION', False) or \
-                       current_app.config.get('DEMO_MODE', False)
+    # Unverified accounts may sign in only when SKIP_EMAIL_VERIFICATION=true.
+    # DEBUG and DEMO_MODE do not change this (the demo config sets the flag itself).
+    skip_verification = current_app.config.get('SKIP_EMAIL_VERIFICATION', False)
 
     if not skip_verification and not user.email_verified:
         return jsonify({"error": "Please verify your email address before logging in", "email_verified": False}), 401
