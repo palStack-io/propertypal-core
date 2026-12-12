@@ -46,3 +46,75 @@ def test_download_and_list_use_the_stored_file(client, make_user, make_property)
 
     listed = client.get(f'/api/documents/?property_id={prop.id}', headers=headers).get_json()
     assert client.get(listed[0]['url']).status_code == 200
+
+
+def _legacy_document(user, prop, legacy_root, name='old.pdf', write_file=True):
+    folder = os.path.join(legacy_root, 'documents', 'files', f'property_{prop.id}')
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, name)
+    if write_file:
+        with open(path, 'wb') as fh:
+            fh.write(b'old document')
+    doc = Document(user_id=user.id, property_id=prop.id, title='Old', file_path=path,
+                   file_type='application/pdf', file_size=12, category='legal')
+    db.session.add(doc)
+    db.session.commit()
+    return doc
+
+
+def test_legacy_documents_are_moved_into_the_upload_folder(app, client, tmp_path, make_user, make_property):
+    from app.legacy_uploads import move_legacy_uploads
+
+    user, headers = make_user()
+    prop = make_property(user)
+    legacy_root = str(tmp_path / 'old-image-uploads')
+    doc = _legacy_document(user, prop, legacy_root)
+    old_path = doc.file_path
+
+    moved, updated = move_legacy_uploads(app, legacy_root=legacy_root, log=lambda *_: None)
+    assert (moved, updated) == (1, 1)
+
+    db.session.refresh(doc)
+    assert not os.path.exists(old_path)
+    assert doc.file_path == os.path.join(
+        os.path.abspath(app.config['UPLOAD_FOLDER']), 'documents', 'files', f'property_{prop.id}', 'old.pdf')
+    assert os.path.isfile(doc.file_path)
+
+    res = client.get(f'/api/documents/{doc.id}/download', headers=headers)
+    assert res.status_code == 200
+    assert res.data == b'old document'
+
+    # Running it again changes nothing.
+    assert move_legacy_uploads(app, legacy_root=legacy_root, log=lambda *_: None) == (0, 0)
+
+
+def test_rows_are_repointed_even_when_the_old_file_is_gone(app, tmp_path, make_user, make_property):
+    """After a pull the old files are gone; they are copied back by hand into the volume."""
+    from app.legacy_uploads import move_legacy_uploads
+
+    user, _ = make_user()
+    prop = make_property(user)
+    legacy_root = str(tmp_path / 'old-image-uploads')
+    doc = _legacy_document(user, prop, legacy_root, write_file=False)
+
+    assert move_legacy_uploads(app, legacy_root=legacy_root, log=lambda *_: None) == (0, 1)
+    db.session.refresh(doc)
+    assert doc.file_path.startswith(os.path.abspath(app.config['UPLOAD_FOLDER']) + os.sep)
+
+
+def test_an_existing_file_in_the_volume_is_not_overwritten(app, tmp_path, make_user, make_property):
+    from app.legacy_uploads import move_legacy_uploads
+
+    user, _ = make_user()
+    prop = make_property(user)
+    legacy_root = str(tmp_path / 'old-image-uploads')
+    _legacy_document(user, prop, legacy_root, name='same.pdf')
+    target = os.path.join(app.config['UPLOAD_FOLDER'], 'documents', 'files', f'property_{prop.id}', 'same.pdf')
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, 'wb') as fh:
+        fh.write(b'rescued copy')
+
+    moved, _ = move_legacy_uploads(app, legacy_root=legacy_root, log=lambda *_: None)
+    assert moved == 0
+    with open(target, 'rb') as fh:
+        assert fh.read() == b'rescued copy'
