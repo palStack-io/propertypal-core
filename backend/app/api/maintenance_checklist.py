@@ -163,7 +163,7 @@ def create_checklist_item():
     # Create new checklist item
     new_item = MaintenanceChecklistItem(
         user_id=current_user_id,
-        property_id=data.get('property_id'),
+        property_id=data.get('property_id') or None,
         task=data.get('task'),
         description=data.get('description', ''),
         season=data.get('season'),
@@ -264,7 +264,7 @@ def update_checklist_item(item_id):
         item.is_completed = data['is_completed']
 
     if 'property_id' in data:
-        item.property_id = data['property_id']
+        item.property_id = data['property_id'] or None
 
     # If a default item is edited, it's no longer a default
     if item.is_default and ('task' in data or 'description' in data or 'season' in data):

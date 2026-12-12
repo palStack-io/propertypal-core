@@ -89,3 +89,12 @@ def test_other_peoples_items_are_not_listed_on_a_property(app, client, two_owner
     grouped = client.get(f'/api/maintenance/checklist/?property_id={alice_home.id}',
                          headers=alice_headers).get_json()
     assert 'Planted' not in [item['task'] for item in grouped['Summer']]
+
+
+def test_an_empty_property_id_means_no_property(client, two_owners):
+    _, alice_headers, _ = two_owners['alice']
+    res = client.post('/api/maintenance/checklist/', headers=alice_headers, json={
+        'task': 'General task', 'season': 'Winter', 'property_id': '',
+    })
+    assert res.status_code == 201
+    assert res.get_json()['property_id'] is None
