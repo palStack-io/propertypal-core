@@ -54,21 +54,25 @@ git clone https://github.com/palStack-io/propertypal-core.git && cd propertypal-
 docker compose up -d
 ```
 
-Open **http://localhost** and choose **Sign up**. The first account becomes the owner of the home; after that,
-sign-up is closed unless you set `ALLOW_REGISTRATION=true`. The setup wizard then asks for your property.
+Open **http://localhost** (give it a few seconds on the first start) and choose **Sign up**. The first account
+becomes the admin, and the setup wizard asks for your home. After that, sign-up is closed unless you set
+`ALLOW_REGISTRATION=true`; each further account gets its own separate home, not access to yours.
 
-`setup-env.sh` generates real secrets. propertyPal **refuses to start** with empty or placeholder secrets, because
+`setup-env.sh` generates real secrets, and writes `COMPOSE_FILE=docker-compose.ghcr.yml` so that
+`docker compose` uses the prebuilt images. propertyPal **refuses to start** with empty or placeholder secrets, because
 anyone could forge sign-in tokens with a published one.
 
 To serve on another port, set `PORT` in `.env`. Before you open it to the internet, put it behind a reverse proxy
-with HTTPS (Caddy, nginx, Traefik), set `FRONTEND_URL` to that address so email links work, and set
-`TRUSTED_PROXY_COUNT=2` (see [Configuration](#configuration)).
+with HTTPS (Caddy, nginx, Traefik), set `FRONTEND_URL` to that address so email links work, add it to
+`CORS_ALLOWED_ORIGINS`, and set `TRUSTED_PROXY_COUNT=2` (see [Configuration](#configuration)). After editing `.env`,
+run `docker compose up -d` again.
 
 **Upgrading:** `git pull && docker compose pull && docker compose up -d`. The database schema is updated on start,
 and the log says what was done. Coming from an install made before December 2026? Read the next section first.
 
 **Try it with sample accounts:** set `DEMO_MODE=true` in `.env` to create three demo accounts
-(`demo@example.com`, password `Demo123!`). Only for trying it out: never on a server others can reach.
+(`demo@example.com`, password `Demo123!`) on a database with no accounts yet. Only for trying it out: never on a
+server others can reach.
 
 Other compose files: `docker-compose.yml` builds every service from this checkout (for development; set
 `COMPOSE_FILE=docker-compose.yml` in `.env`), and `docker-compose.portainer.yml` is a single file for the Portainer
@@ -83,7 +87,17 @@ that changed.
 container (which `docker compose pull && docker compose up -d` does) deletes them. Copy them out first. Photos are
 not affected.
 
-Run these in the folder with your `docker-compose.yml`, in this order:
+Before you start:
+
+- **Check your secrets.** `SECRET_KEY` and `JWT_SECRET_KEY` in `.env` must now be at least 32 random characters, not a
+  placeholder, or the backend will not start. Generate each with `openssl rand -hex 32`. Keep `POSTGRES_PASSWORD` as
+  it is: the database was created with it. Do not delete `.env` and run `setup-env.sh`, which would write a new one.
+- **Know which compose file you run.** The steps below are for the prebuilt-image install from the earlier quick
+  start (`docker-compose.yml` downloaded from `docker-compose.ghcr.yml`, Postgres 14). If your file is still named
+  `docker-compose.ghcr.yml`, use that name in step 2. If you build from a clone with `docker-compose.yml`
+  (Postgres 13) or use Portainer, read the notes after the steps first: do not download the file in step 2.
+
+Run these in the folder with your compose file, in this order:
 
 ```bash
 # 1. Copy uploaded documents out of the running backend, BEFORE anything else
@@ -99,12 +113,16 @@ docker compose cp ./rescued-documents/. backend:/app/uploads/documents/
 docker compose exec backend chmod -R a+rX /app/uploads/documents
 ```
 
-If you run from a clone and build it yourself with `docker-compose.yml`, do step 1, then
-`git pull && docker compose up -d --build` in place of step 2, then step 3. Stay on `docker-compose.yml`: it runs
-Postgres 13, and pointing that database at `docker-compose.ghcr.yml` (Postgres 14) would stop it from starting.
+**From a clone, building with `docker-compose.yml`:** do step 1, then `git pull && docker compose up -d --build` in
+place of step 2, then step 3. Stay on `docker-compose.yml`: it runs Postgres 13, and pointing that database at
+`docker-compose.ghcr.yml` (Postgres 14) would stop it from starting.
 
-On Portainer, use `docker cp propertypal-backend:/app/app/uploads/documents/. ./rescued-documents/` for step 1,
-update the stack, then `docker cp ./rescued-documents/. propertypal-backend:/app/uploads/documents/` and
+**On Portainer:** copy the documents out with
+`docker cp propertypal-backend:/app/app/uploads/documents/. ./rescued-documents/` (the container is
+`propertypal-core-backend` if your stack came from `docker-compose.yml`). When you update the stack, keep your own
+`POSTGRES_PASSWORD`, `SECRET_KEY` and `JWT_SECRET_KEY` values (32+ characters) instead of the `CHANGEME` lines, and
+keep the Postgres version your stack started with. Then
+`docker cp ./rescued-documents/. propertypal-backend:/app/uploads/documents/` and
 `docker exec propertypal-backend chmod -R a+rX /app/uploads/documents`.
 
 On the first start the backend records the schema version of your existing database (nothing is dropped), creates
@@ -116,7 +134,8 @@ needs a dump and restore, not a tag change.
 
 ## Core and hosted: what is in this repository
 
-propertyPal Core is for **one home**: the person who runs it, their property, and everything about that property.
+propertyPal Core is for **one home** per account: the person who runs it, their property, and everything about that
+property. Other accounts, if you open sign-up, each keep their own home; there is no sharing between them.
 
 | | propertyPal Core (this repository, self-hosted) | Hosted propertyPal (palstack.io) |
 |---|---|---|
@@ -170,15 +189,15 @@ Set these in `.env`.
 | Variable | Default | What it does |
 |---|---|---|
 | `SECRET_KEY`, `JWT_SECRET_KEY` | none (required) | Sign sessions and tokens. 32+ random characters; placeholders are refused |
-| `POSTGRES_PASSWORD` | none | Database password, fixed the first time Postgres starts |
+| `POSTGRES_PASSWORD` | `propertypal` if unset (`setup-env.sh` writes a random one) | Database password, fixed the first time Postgres starts |
 | `PORT` | `80` | Port propertyPal is served on |
 | `FRONTEND_URL` | `http://localhost` | Public address, used in email links |
 | `ALLOW_REGISTRATION` | `false` | Let more people sign up after the first account |
 | `SKIP_EMAIL_VERIFICATION` | `true` | Later accounts are signed in without confirming their email address. The first account never needs it. Set `false` once email works and sign-up is open |
 | `TRUSTED_PROXY_COUNT` | `1` | Reverse proxies in front of the backend. `1` is the bundled nginx; set `2` behind Caddy, Traefik or a tunnel. Sign-in limits count per client address, so a wrong value either limits everyone together or lets a client choose its own address |
-| `RATELIMIT_STORAGE_URI` | `memory://` | Where sign-in limit counts are kept. In memory they are per worker; a Redis address shares them |
-| `CORS_ALLOWED_ORIGINS` | `FRONTEND_URL` | Web addresses allowed to call the API from a browser |
-| `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER` | unset | SMTP for verification and password-reset emails. With no sender (and no username), no mail is sent |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost,http://localhost:80` | Web addresses allowed to call the API from a browser. Add your public address |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER` | unset | SMTP account for verification and password-reset emails. With no sender and no username, no mail is sent |
+| `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USE_SSL` | `smtp.gmail.com`, `587`, `true`, `false` | SMTP server. Use `MAIL_USE_SSL=true` and `MAIL_USE_TLS=false` for port 465 |
 | `DEMO_MODE` | `false` | Create sample accounts on start |
 
 ## Documentation
