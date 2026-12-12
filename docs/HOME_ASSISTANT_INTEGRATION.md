@@ -1,10 +1,11 @@
-# PropertyPal Home Assistant Integration
+# propertyPal and Home Assistant
 
-Connect PropertyPal maintenance tasks and todos with Home Assistant for smart home automation!
+Show propertyPal's maintenance tasks in Home Assistant, and create or close them from automations. This uses
+Home Assistant's built-in RESTful sensor and `rest_command`; there is no custom integration to install.
 
 ## Features
 
-- **View maintenance tasks** as Home Assistant todo lists
+- **See maintenance tasks** as a sensor (how many, plus the full list as an attribute)
 - **Create tasks** automatically based on sensor readings or automations
 - **Update task status** from Home Assistant dashboard
 - **Trigger automations** when tasks are due or completed
@@ -15,7 +16,7 @@ Connect PropertyPal maintenance tasks and todos with Home Assistant for smart ho
 ### Step 1: Generate an API Key
 
 1. Log into PropertyPal web interface
-2. Go to **Settings** → **API Keys**
+2. Go to **Settings**, then **API Keys**
 3. Click **"Create New API Key"**
 4. Give it a name: `Home Assistant`
 5. Select scopes:
@@ -26,33 +27,38 @@ Connect PropertyPal maintenance tasks and todos with Home Assistant for smart ho
 
 ### Step 2: Configure Home Assistant
 
-Add the following to your `configuration.yaml`:
+Add the following to your `configuration.yaml`. Replace `https://your-propertypal-address` with the address you open
+propertyPal at (the API is under `/api/` on the same address).
 
 ```yaml
-# RESTful sensors for PropertyPal
+# Maintenance tasks as a sensor: the state is the number of tasks,
+# the "tasks" attribute holds the list (id, title, status, priority, due_date, ...)
 rest:
-  - resource: "https://your-propertypal-domain.com/api/integrations/ha/maintenance"
+  - resource: "https://your-propertypal-address/api/integrations/ha/maintenance?status=pending"
     headers:
-      X-API-Key: "pp_live_your_api_key_here"
-    scan_interval: 300  # Check every 5 minutes
+      X-API-Key: !secret propertypal_api_key
+    scan_interval: 300  # every 5 minutes
     sensor:
       - name: "PropertyPal Pending Tasks"
         value_template: "{{ value_json.count }}"
-        json_attributes_path: "$.tasks"
         json_attributes:
-          - id
-          - title
-          - priority
-          - due_date
+          - tasks
 
-# Todo list integration
-todo:
-  - platform: rest
-    name: PropertyPal Maintenance
-    resource: "https://your-propertypal-domain.com/api/integrations/ha/maintenance"
+# Close a task from a script, an automation or a dashboard button
+rest_command:
+  propertypal_complete_task:
+    url: "https://your-propertypal-address/api/integrations/ha/maintenance/{{ task_id }}"
+    method: PUT
     headers:
-      X-API-Key: "pp_live_your_api_key_here"
+      X-API-Key: !secret propertypal_api_key
+      Content-Type: "application/json"
+    payload: '{"status": "completed"}'
 ```
+
+Put the key in `secrets.yaml` as `propertypal_api_key: pp_live_...`.
+
+Home Assistant's to-do list entities are not supported: there is no REST platform for them. The sensor above and
+the `rest_command` calls below cover reading and updating tasks.
 
 ### Step 3: Restart Home Assistant
 
@@ -105,7 +111,7 @@ Add this to `configuration.yaml`:
 ```yaml
 rest_command:
   create_maintenance_task:
-    url: "https://your-propertypal-domain.com/api/integrations/ha/maintenance"
+    url: "https://your-propertypal-address/api/integrations/ha/maintenance"
     method: POST
     headers:
       X-API-Key: "pp_live_your_api_key_here"
@@ -126,7 +132,7 @@ Mark a task as completed:
 ```yaml
 rest_command:
   complete_maintenance_task:
-    url: "https://your-propertypal-domain.com/api/integrations/ha/maintenance/{{ task_id }}"
+    url: "https://your-propertypal-address/api/integrations/ha/maintenance/{{ task_id }}"
     method: PUT
     headers:
       X-API-Key: "pp_live_your_api_key_here"
@@ -168,7 +174,7 @@ automation:
     action:
       - service: rest_command.create_maintenance_task
         data:
-          title: "🚨 URGENT: Water Leak Detected"
+          title: "URGENT: Water Leak Detected"
           description: "Water leak sensor triggered in {{ trigger.to_state.attributes.friendly_name }}"
           priority: "high"
           property_id: 1
@@ -296,7 +302,7 @@ Response:
 
 1. Check API key is valid:
    ```bash
-   curl -H "X-API-Key: your_key" https://your-domain.com/api/integrations/ha/maintenance
+   curl -H "X-API-Key: your_key" https://your-propertypal-address/api/integrations/ha/maintenance
    ```
 
 2. Verify API key has correct scopes (read:maintenance)
@@ -332,12 +338,11 @@ template:
 
 ## Examples
 
-See the `examples/home_assistant/` directory for complete configuration examples:
+See the [`examples/home_assistant/`](examples/home_assistant/) directory for complete configuration examples:
 
-- `basic_setup.yaml` - Simple task display
-- `automations.yaml` - Automated task creation
-- `dashboard.yaml` - Full dashboard integration
-- `notifications.yaml` - Smart notifications
+- `configuration.yaml`: the sensor, REST commands and template sensors
+- `automations.yaml`: creating tasks and sending notifications from automations
+- `dashboard.yaml`: a dashboard built on those sensors
 
 ## Support
 

@@ -2,6 +2,10 @@
 
 Complete guide for integrating PropertyPal with external services using API keys.
 
+`<your-server>` below is the address you open propertyPal at, for example `http://192.168.1.20`,
+`http://localhost:8080` or `https://property.example.com`. The API is served by the bundled nginx under `/api/`;
+the backend's own port (5008) is not published.
+
 ## Quick Start
 
 ### 1. Generate API Key
@@ -18,7 +22,7 @@ Settings → API Keys → Create New API Key
 
 ```bash
 curl -H "X-API-Key: pp_live_your_key_here" \
-     http://localhost:5008/api/integrations/ha/maintenance
+     http://<your-server>/api/integrations/ha/maintenance
 ```
 
 ## API Endpoints
@@ -49,21 +53,23 @@ curl -H "X-API-Key: pp_live_your_key_here" \
 ```bash
 # Option 1: X-API-Key header (recommended)
 curl -H "X-API-Key: pp_live_your_key" \
-     http://localhost:5008/api/integrations/ha/maintenance
+     http://<your-server>/api/integrations/ha/maintenance
 
 # Option 2: Authorization Bearer
 curl -H "Authorization: Bearer pp_live_your_key" \
-     http://localhost:5008/api/integrations/ha/maintenance
+     http://<your-server>/api/integrations/ha/maintenance
 ```
 
 ### API Key Scopes
 
-Available scopes:
-- `read:maintenance` - Read maintenance tasks
-- `write:maintenance` - Create, update, delete tasks
-- `read:properties` - Read property information
-- `read:expenses` - Read financial data (future)
-- `write:expenses` - Manage expenses (future)
+There are two scopes:
+
+| Scope | Allows |
+|---|---|
+| `read:maintenance` | `GET /api/integrations/ha/maintenance` and `GET /api/integrations/ha/properties` |
+| `write:maintenance` | Creating, updating and deleting maintenance tasks |
+
+A new key gets both unless you ask for fewer. A key for a dashboard that only shows tasks needs `read:maintenance`.
 
 ## Examples
 
@@ -71,13 +77,13 @@ Available scopes:
 
 ```bash
 # First, login and get JWT token
-TOKEN=$(curl -X POST http://localhost:5008/api/auth/login \
+TOKEN=$(curl -X POST http://<your-server>/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"user@example.com","password":"password"}' \
   | jq -r '.access_token')
 
 # Create API key
-curl -X POST http://localhost:5008/api/integrations/api-keys \
+curl -X POST http://<your-server>/api/integrations/api-keys \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -99,19 +105,19 @@ curl -X POST http://localhost:5008/api/integrations/api-keys \
 ```bash
 # Get all tasks
 curl -H "X-API-Key: pp_live_your_key" \
-     http://localhost:5008/api/integrations/ha/maintenance
+     http://<your-server>/api/integrations/ha/maintenance
 
 # Filter by property
 curl -H "X-API-Key: pp_live_your_key" \
-     "http://localhost:5008/api/integrations/ha/maintenance?property_id=1"
+     "http://<your-server>/api/integrations/ha/maintenance?property_id=1"
 
 # Filter by status
 curl -H "X-API-Key: pp_live_your_key" \
-     "http://localhost:5008/api/integrations/ha/maintenance?status=pending"
+     "http://<your-server>/api/integrations/ha/maintenance?status=pending"
 
 # Filter by priority
 curl -H "X-API-Key: pp_live_your_key" \
-     "http://localhost:5008/api/integrations/ha/maintenance?priority=high"
+     "http://<your-server>/api/integrations/ha/maintenance?priority=high"
 ```
 
 ### Create Maintenance Task
@@ -127,7 +133,7 @@ curl -X POST \
     "property_id": 1,
     "due_date": "2025-12-15"
   }' \
-  http://localhost:5008/api/integrations/ha/maintenance
+  http://<your-server>/api/integrations/ha/maintenance
 ```
 
 ### Update Task Status
@@ -139,7 +145,7 @@ curl -X PUT \
   -d '{
     "status": "completed"
   }' \
-  http://localhost:5008/api/integrations/ha/maintenance/1
+  http://<your-server>/api/integrations/ha/maintenance/1
 ```
 
 ### Delete Task
@@ -147,7 +153,7 @@ curl -X PUT \
 ```bash
 curl -X DELETE \
   -H "X-API-Key: pp_live_your_key" \
-  http://localhost:5008/api/integrations/ha/maintenance/1
+  http://<your-server>/api/integrations/ha/maintenance/1
 ```
 
 ## Python Integration
@@ -156,7 +162,7 @@ curl -X DELETE \
 import requests
 
 class PropertyPalClient:
-    def __init__(self, api_key, base_url="http://localhost:5008"):
+    def __init__(self, api_key, base_url="http://<your-server>"):
         self.api_key = api_key
         self.base_url = base_url
         self.headers = {"X-API-Key": api_key}
@@ -239,7 +245,7 @@ client.update_task(new_task['task']['id'], status="completed")
 const axios = require('axios');
 
 class PropertyPalClient {
-  constructor(apiKey, baseURL = 'http://localhost:5008') {
+  constructor(apiKey, baseURL = 'http://<your-server>') {
     this.apiKey = apiKey;
     this.baseURL = baseURL;
     this.headers = { 'X-API-Key': apiKey };
@@ -331,7 +337,7 @@ const client = new PropertyPalClient('pp_live_your_key_here');
 ```bash
 # Test key directly
 curl -v -H "X-API-Key: pp_live_your_key" \
-     http://localhost:5008/api/integrations/ha/maintenance
+     http://<your-server>/api/integrations/ha/maintenance
 
 # Check response:
 # - 401: Key is invalid or expired
@@ -343,13 +349,13 @@ curl -v -H "X-API-Key: pp_live_your_key" \
 
 ```bash
 # Login and check keys
-TOKEN=$(curl -X POST http://localhost:5008/api/auth/login \
+TOKEN=$(curl -X POST http://<your-server>/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"user@example.com","password":"password"}' \
   | jq -r '.access_token')
 
 curl -H "Authorization: Bearer $TOKEN" \
-     http://localhost:5008/api/integrations/api-keys
+     http://<your-server>/api/integrations/api-keys
 ```
 
 ## Support

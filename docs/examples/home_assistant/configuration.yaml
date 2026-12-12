@@ -8,23 +8,17 @@
 # REST Sensor for Maintenance Tasks
 # ============================================================================
 rest:
-  - resource: "http://localhost:5008/api/integrations/ha/maintenance"
-    # For production, use: "https://propertypal.yourdomain.com/api/integrations/ha/maintenance"
+  # Use the address you open propertyPal at; the API is under /api/ on it
+  - resource: "http://<your-server>/api/integrations/ha/maintenance"
     headers:
       X-API-Key: "YOUR_API_KEY_HERE"
     scan_interval: 300  # Check every 5 minutes
     sensor:
       - name: "PropertyPal Maintenance Tasks"
         value_template: "{{ value_json.count }}"
-        json_attributes_path: "$.tasks"
+        # The whole list as one attribute; the template sensors below read it
         json_attributes:
-          - id
-          - title
-          - description
-          - priority
-          - status
-          - due_date
-          - property_id
+          - tasks
 
 # ============================================================================
 # REST Commands for Creating/Updating Tasks
@@ -32,7 +26,7 @@ rest:
 rest_command:
   # Create a new maintenance task
   propertypal_create_task:
-    url: "http://localhost:5008/api/integrations/ha/maintenance"
+    url: "http://<your-server>/api/integrations/ha/maintenance"
     method: POST
     headers:
       X-API-Key: "YOUR_API_KEY_HERE"
@@ -48,7 +42,7 @@ rest_command:
 
   # Update existing task
   propertypal_update_task:
-    url: "http://localhost:5008/api/integrations/ha/maintenance/{{ task_id }}"
+    url: "http://<your-server>/api/integrations/ha/maintenance/{{ task_id }}"
     method: PUT
     headers:
       X-API-Key: "YOUR_API_KEY_HERE"
@@ -61,7 +55,7 @@ rest_command:
 
   # Delete task
   propertypal_delete_task:
-    url: "http://localhost:5008/api/integrations/ha/maintenance/{{ task_id }}"
+    url: "http://<your-server>/api/integrations/ha/maintenance/{{ task_id }}"
     method: DELETE
     headers:
       X-API-Key: "YOUR_API_KEY_HERE"
