@@ -66,7 +66,7 @@ EXPOSE 5008
 
 # Set healthcheck
 HEALTHCHECK --interval=30s --timeout=10s --start-period=45s --retries=3 \
-  CMD curl -f http://localhost:5008/ || exit 1
+  CMD curl -fsS http://localhost:5008/health || exit 1
 
 # Use entrypoint script to handle initialization
 ENTRYPOINT ["/app/entrypoint.sh"]
