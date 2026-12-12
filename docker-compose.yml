@@ -3,6 +3,8 @@ version: '3.8'
 services:
   # PostgreSQL Database
   db:
+    # Keep this Postgres major on an existing install: a data volume made by one major
+    # does not open in another. Moving up needs a dump and restore (see README).
     image: postgres:13
     container_name: propertypal_core_db
     restart: always
@@ -43,11 +45,14 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env (openssl rand -hex 32)}
       - MAIL_SERVER=${MAIL_SERVER:-smtp.gmail.com}
       - MAIL_PORT=${MAIL_PORT:-587}
+      - MAIL_USE_TLS=${MAIL_USE_TLS:-true}
+      - MAIL_USE_SSL=${MAIL_USE_SSL:-false}
       - MAIL_USERNAME=${MAIL_USERNAME:-}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
       - MAIL_DEFAULT_SENDER=${MAIL_DEFAULT_SENDER:-}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,http://frontend:3000}
+      - TRUSTED_PROXY_COUNT=${TRUSTED_PROXY_COUNT:-1}
       # Demo mode settings
       - DEMO_MODE=${DEMO_MODE:-false}
       - SKIP_EMAIL_VERIFICATION=${SKIP_EMAIL_VERIFICATION:-true}
