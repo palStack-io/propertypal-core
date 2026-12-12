@@ -32,7 +32,7 @@ const Settings = () => {
   const [message, setMessage]     = useState('');
   const [activeTab, setActiveTab] = useState('account');
 
-  const [accountForm, setAccountForm] = useState({ first_name: '', last_name: '', email: '', phone: '' });
+  const [accountForm, setAccountForm] = useState({ first_name: '', last_name: '', email: '', phone: '', current_password: '' });
   const [passwordForm, setPasswordForm] = useState({ current_password: '', new_password: '', confirm_password: '' });
   const [notifications, setNotifications] = useState({ email_notifications: true, maintenance_reminders: true, payment_reminders: true, project_updates: true, document_updates: false });
   const [appearance, setAppearance] = useState({ theme: 'dark', dashboard_layout: 'default' });
@@ -47,7 +47,7 @@ const Settings = () => {
     if (!userString || !token) { navigate('/login'); return; }
     const u = JSON.parse(userString);
     setUser(u);
-    setAccountForm({ first_name: u.first_name || '', last_name: u.last_name || '', email: u.email || '', phone: u.phone || '' });
+    setAccountForm({ first_name: u.first_name || '', last_name: u.last_name || '', email: u.email || '', phone: u.phone || '', current_password: '' });
 
     apiHelpers.get('settings').then(res => {
       if (res?.notifications) setNotifications(res.notifications);
@@ -67,8 +67,9 @@ const Settings = () => {
 
   const withLoading = async (fn) => { setLoading(true); setError(''); try { await fn(); } catch (e) { setError(e.response?.data?.error || 'Something went wrong.'); } finally { setLoading(false); } };
 
-  const handleAccountUpdate = (e) => { e.preventDefault(); withLoading(async () => { await apiHelpers.put('users/profile', accountForm); const updated = { ...user, ...accountForm }; localStorage.setItem('user', JSON.stringify(updated)); setUser(updated); setMessage('Account updated!'); }); };
-  const handlePasswordUpdate = (e) => { e.preventDefault(); if (passwordForm.new_password !== passwordForm.confirm_password) { setError('Passwords do not match.'); return; } withLoading(async () => { await apiHelpers.put('users/password', { current_password: passwordForm.current_password, new_password: passwordForm.new_password }); setPasswordForm({ current_password: '', new_password: '', confirm_password: '' }); setMessage('Password updated!'); }); };
+  const handleAccountUpdate = (e) => { e.preventDefault(); withLoading(async () => { await apiHelpers.put('users/profile', accountForm); const { current_password, ...profile } = accountForm; const updated = { ...user, ...profile }; localStorage.setItem('user', JSON.stringify(updated)); setUser(updated); setAccountForm({ ...profile, current_password: '' }); setMessage('Account updated!'); }); };
+  // A password change ends every other session; keep this one with the new tokens it returns.
+  const handlePasswordUpdate = (e) => { e.preventDefault(); if (passwordForm.new_password !== passwordForm.confirm_password) { setError('Passwords do not match.'); return; } withLoading(async () => { const res = await apiHelpers.put('users/password', { current_password: passwordForm.current_password, new_password: passwordForm.new_password }); if (res?.access_token) { localStorage.setItem('accessToken', res.access_token); localStorage.setItem('refreshToken', res.refresh_token); } setPasswordForm({ current_password: '', new_password: '', confirm_password: '' }); setMessage('Password updated!'); }); };
   const handleNotificationUpdate = (e) => { e.preventDefault(); withLoading(async () => { await apiHelpers.put('settings/notifications', notifications); setMessage('Notification preferences saved!'); }); };
   const handleAppearanceUpdate = (e) => { e.preventDefault(); withLoading(async () => { await apiHelpers.put('settings/appearance', appearance); setMessage('Appearance saved!'); }); };
   const handleTimezoneUpdate = (e) => { e.preventDefault(); withLoading(async () => { await apiHelpers.put('settings/timezone', { timezone }); setMessage('Time zone saved!'); }); };
@@ -128,7 +129,7 @@ const Settings = () => {
           {/* Content */}
           <div className="md:w-3/4">
             <div className="card p-6">
-              {activeTab === 'account'       && <SettingsAccount formData={accountForm} onChange={fieldChange(setAccountForm)} onSubmit={handleAccountUpdate} loading={loading} />}
+              {activeTab === 'account'       && <SettingsAccount formData={accountForm} currentEmail={user?.email} onChange={fieldChange(setAccountForm)} onSubmit={handleAccountUpdate} loading={loading} />}
               {activeTab === 'password'      && <SettingsPassword formData={passwordForm} onChange={fieldChange(setPasswordForm)} onSubmit={handlePasswordUpdate} loading={loading} />}
               {activeTab === 'property'      && <SettingsProperty properties={properties} primaryResidenceId={primaryResidenceId} loadingProperties={loadingProperties} onPrimaryChange={handlePrimaryResidenceChange} />}
               {activeTab === 'notifications' && <SettingsNotifications settings={notifications} onChange={fieldChange(setNotifications)} onSubmit={handleNotificationUpdate} loading={loading} />}
