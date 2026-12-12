@@ -14,6 +14,16 @@ from datetime import datetime, timedelta
 auth_bp = Blueprint('auth', __name__)
 
 
+MIN_PASSWORD_LENGTH = 8
+
+
+def password_problem(password):
+    """Return an error message when a new password is too short, else None."""
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
+        return f"Password must be at least {MIN_PASSWORD_LENGTH} characters long"
+    return None
+
+
 def hash_token(token):
     """Reset and verification tokens are stored as SHA-256 hashes; the raw token only goes in the email."""
     return hashlib.sha256(token.encode()).hexdigest()
@@ -42,6 +52,10 @@ def register():
     # Check if required fields are provided
     if not data or not data.get('email') or not data.get('password'):
         return jsonify({"error": "Email and password are required"}), 400
+
+    problem = password_problem(data.get('password'))
+    if problem:
+        return jsonify({"error": problem}), 400
 
     # Check if email already exists
     existing_user = User.query.filter_by(email=data.get('email')).first()
@@ -208,6 +222,10 @@ def reset_password():
     
     if not data or not data.get('token') or not data.get('password'):
         return jsonify({"error": "Token and new password are required"}), 400
+
+    problem = password_problem(data.get('password'))
+    if problem:
+        return jsonify({"error": problem}), 400
     
     # Find user by the token's hash
     user = User.query.filter_by(reset_token=hash_token(str(data.get('token')))).first()
