@@ -2,7 +2,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_token, create_refresh_token
 from werkzeug.security import generate_password_hash, check_password_hash
-from app import db
+from app import db, limiter
 from app.models.user import User
 from app.api.auth import password_problem
 from app.models.settings import Settings  # You'll need to create this model
@@ -29,6 +29,7 @@ def get_profile():
 
 @users_bp.route('/profile', methods=['PUT'])
 @jwt_required()
+@limiter.limit("10 per minute")
 def update_profile():
     """Update user profile information"""
     current_user_id = int(get_jwt_identity())
@@ -51,6 +52,10 @@ def update_profile():
     # Update email only if it's different and not already taken. Changing the
     # sign-in address needs the current password.
     if 'email' in data and data['email'] != user.email:
+        new_email = data['email'].strip() if isinstance(data['email'], str) else ''
+        if '@' not in new_email or len(new_email) > 255:
+            return jsonify({"error": "Enter a valid email address"}), 400
+        data['email'] = new_email
         if not data.get('current_password') or not user.verify_password(data['current_password']):
             return jsonify({"error": "Enter your current password to change your email address"}), 403
         existing_user = User.query.filter_by(email=data['email']).first()
@@ -73,6 +78,7 @@ def update_profile():
 
 @users_bp.route('/password', methods=['PUT'])
 @jwt_required()
+@limiter.limit("10 per minute")
 def update_password():
     """Update user password"""
     current_user_id = int(get_jwt_identity())
@@ -88,7 +94,8 @@ def update_password():
     
     # Verify current password
     if not user.verify_password(data.get('current_password')):
-        return jsonify({"error": "Current password is incorrect"}), 401
+        # 403, not 401: the web app signs out on any 401
+        return jsonify({"error": "Current password is incorrect"}), 403
 
     problem = password_problem(data.get('new_password'))
     if problem:

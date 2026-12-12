@@ -89,3 +89,21 @@ def test_other_profile_fields_need_no_password(client, make_user):
                      json={'email': 'owner@example.com', 'first_name': 'Sam'})
     assert res.status_code == 200
     assert res.get_json()['user']['first_name'] == 'Sam'
+
+
+def test_an_empty_or_missing_email_is_refused(client, make_user):
+    _, headers = make_user(email='owner@example.com', password='first password')
+    for bad in ('', None, 'not-an-address'):
+        res = client.put('/api/users/profile', headers=headers,
+                         json={'email': bad, 'current_password': 'first password'})
+        assert res.status_code == 400
+    assert client.get('/api/users/profile', headers=headers).get_json()['email'] == 'owner@example.com'
+
+
+def test_password_guesses_on_the_settings_endpoints_are_limited(client, make_user):
+    _, headers = make_user(email='owner@example.com', password='first password')
+    codes = [client.put('/api/users/password', headers=headers,
+                        json={'current_password': 'wrong guess', 'new_password': 'another password'}).status_code
+             for _ in range(11)]
+    assert codes[:10] == [403] * 10
+    assert codes[10] == 429
