@@ -19,6 +19,22 @@ ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png',
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
+
+def document_url(document, current_user_id=None):
+    """The /uploads/ address nginx serves this document's file from.
+
+    Built from where the file is stored, so it stays right if the document is
+    later moved to another property.
+    """
+    upload_root = os.path.abspath(current_app.config['UPLOAD_FOLDER'])
+    stored = os.path.abspath(document.file_path)
+    if stored.startswith(upload_root + os.sep):
+        return '/uploads/' + os.path.relpath(stored, upload_root).replace(os.sep, '/')
+    filename = os.path.basename(document.file_path)
+    if document.property_id:
+        return f"/uploads/documents/files/property_{document.property_id}/{filename}"
+    return f"/uploads/documents/files/user_{current_user_id or document.user_id}/{filename}"
+
 @documents_bp.route('/', methods=['GET'])
 @jwt_required()
 def get_documents():
@@ -66,14 +82,7 @@ def get_documents():
 
     result = []
     for doc in documents:
-        # Generate URL based on file path
-        filename = os.path.basename(doc.file_path)
-
-        # Determine the URL based on document association
-        if doc.property_id:
-            url = f"/uploads/documents/files/property_{doc.property_id}/{filename}"
-        else:
-            url = f"/uploads/documents/files/user_{current_user_id}/{filename}"
+        url = document_url(doc, current_user_id)
 
         result.append({
             'id': doc.id,
@@ -113,8 +122,8 @@ def upload_document():
     if not allowed_file(file.filename):
         return jsonify({"error": f"File type not allowed. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}"}), 400
 
-    # Get base upload folder
-    base_upload_folder = os.path.join(current_app.root_path, 'uploads/documents')
+    # Documents live under UPLOAD_FOLDER (the uploads volume), next to photos
+    base_upload_folder = os.path.join(current_app.config['UPLOAD_FOLDER'], 'documents')
 
     # Get form data
     title = request.form.get('title')
@@ -189,11 +198,7 @@ def upload_document():
     db.session.add(new_document)
     db.session.commit()
 
-    # Determine the relative path for API responses
-    if property_id:
-        relative_path = f"/uploads/documents/files/property_{property_id}/{unique_filename}"
-    else:
-        relative_path = f"/uploads/documents/files/user_{current_user_id}/{unique_filename}"
+    relative_path = document_url(new_document, current_user_id)
 
     return jsonify({
         'id': new_document.id,
@@ -263,14 +268,7 @@ def update_document(document_id):
 
     db.session.commit()
 
-    # Get the filename from the file path
-    filename = os.path.basename(document.file_path)
-
-    # Generate URL for the response
-    if document.property_id:
-        url = f"/uploads/documents/files/property_{document.property_id}/{filename}"
-    else:
-        url = f"/uploads/documents/files/user_{current_user_id}/{filename}"
+    url = document_url(document, current_user_id)
 
     return jsonify({
         'id': document.id,
@@ -358,11 +356,7 @@ def get_expiring_documents():
     result = []
     for doc in documents:
         # Generate URL for the document
-        filename = os.path.basename(doc.file_path)
-        if doc.property_id:
-            url = f"/uploads/documents/files/property_{doc.property_id}/{filename}"
-        else:
-            url = f"/uploads/documents/files/user_{current_user_id}/{filename}"
+        url = document_url(doc, current_user_id)
 
         result.append({
             'id': doc.id,
@@ -390,11 +384,7 @@ def get_documents_by_category(category):
     result = []
     for doc in documents:
         # Generate URL for the document
-        filename = os.path.basename(doc.file_path)
-        if doc.property_id:
-            url = f"/uploads/documents/files/property_{doc.property_id}/{filename}"
-        else:
-            url = f"/uploads/documents/files/user_{current_user_id}/{filename}"
+        url = document_url(doc, current_user_id)
 
         result.append({
             'id': doc.id,
@@ -430,11 +420,7 @@ def search_documents():
     result = []
     for doc in documents:
         # Generate URL for the document
-        filename = os.path.basename(doc.file_path)
-        if doc.property_id:
-            url = f"/uploads/documents/files/property_{doc.property_id}/{filename}"
-        else:
-            url = f"/uploads/documents/files/user_{current_user_id}/{filename}"
+        url = document_url(doc, current_user_id)
 
         result.append({
             'id': doc.id,
