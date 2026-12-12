@@ -12,7 +12,7 @@ views:
         cards:
           - type: markdown
             content: |
-              # 🏠 PropertyPal Maintenance
+              # PropertyPal Maintenance
               Your property maintenance dashboard
 
           - type: glance
@@ -32,7 +32,7 @@ views:
       # Next Due Task
       # ============================================================================
       - type: entities
-        title: 📅 Next Due Task
+        title: Next Due Task
         show_header_toggle: false
         entities:
           - entity: sensor.propertypal_next_due_task
@@ -49,15 +49,15 @@ views:
       # All Maintenance Tasks
       # ============================================================================
       - type: markdown
-        title: 📋 All Tasks
+        title: All Tasks
         content: |
           {% set tasks = state_attr('sensor.propertypal_maintenance_tasks', 'tasks') | default([]) %}
           {% if tasks | length == 0 %}
-          **No pending tasks** ✅
+          **No pending tasks**
           {% else %}
           {% for task in tasks | selectattr('status', 'ne', 'completed') | sort(attribute='due_date') %}
           ---
-          **{{ task.title }}** {% if task.priority == 'high' %}🔴{% elif task.priority == 'medium' %}🟡{% else %}🟢{% endif %}
+          **{{ task.title }}** ({{ task.priority }})
 
           {% if task.description %}*{{ task.description }}*{% endif %}
 
@@ -75,7 +75,7 @@ views:
             state_not: "0"
         card:
           type: markdown
-          title: 🚨 High Priority Tasks
+          title: High Priority Tasks
           card_mod:
             style: |
               ha-card {
@@ -101,7 +101,7 @@ views:
             state_not: "0"
         card:
           type: markdown
-          title: ⚠️ Overdue Tasks
+          title: Overdue Tasks
           card_mod:
             style: |
               ha-card {
@@ -117,7 +117,7 @@ views:
       # Quick Actions
       # ============================================================================
       - type: entities
-        title: 🎯 Quick Actions
+        title: Quick Actions
         show_header_toggle: false
         entities:
           - type: button
@@ -159,7 +159,7 @@ views:
       # Task Calendar (if using calendar integration)
       # ============================================================================
       - type: calendar
-        title: 📆 Maintenance Schedule
+        title: Maintenance Schedule
         entities:
           - calendar.propertypal_maintenance
 
@@ -196,7 +196,7 @@ views:
             content: |
               {% set tasks = state_attr('sensor.propertypal_maintenance_tasks', 'tasks') | default([]) %}
               {% for task in tasks | selectattr('status', 'ne', 'completed') | sort(attribute='priority', reverse=true) | list[:5] %}
-              {% if task.priority == 'high' %}🔴{% elif task.priority == 'medium' %}🟡{% else %}🟢{% endif %} **{{ task.title }}**
+              ({{ task.priority }}) **{{ task.title }}**
               {% endfor %}
 
               {% if tasks | selectattr('status', 'ne', 'completed') | list | count > 5 %}

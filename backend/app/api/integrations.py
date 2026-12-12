@@ -325,6 +325,6 @@ def ha_get_properties():
             'address': p.address,
             'city': p.city,
             'state': p.state,
-            'zip_code': p.zip_code
+            'zip_code': p.zip
         } for p in properties]
     }), 200
