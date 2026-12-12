@@ -15,6 +15,11 @@ export const getDocumentUrl = (document, propertyId = null) => {
   if (document.url.startsWith('http')) {
     return document.url;
   }
+
+  // The server sends the address nginx serves the file from; use it as is
+  if (document.url.startsWith('/uploads/')) {
+    return document.url;
+  }
   
   // Check if this is a property photo or document
   const isPropertyPhoto = 
