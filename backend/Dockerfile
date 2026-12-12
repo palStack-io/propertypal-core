@@ -1,4 +1,4 @@
-FROM python:3.9-bookworm
+FROM python:3.12-slim-bookworm
 
 WORKDIR /app
 
@@ -8,10 +8,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 # Install system dependencies
+# postgresql-client: entrypoint.sh waits for the database with psql
+# curl: the HEALTHCHECK below
 RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-client \
-    libpq-dev \
-    gcc \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -20,8 +20,7 @@ COPY requirements.txt .
 
 # Install Python dependencies
 RUN pip install --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt && \
-    pip install gunicorn
+    pip install --no-cache-dir -r requirements.txt
 
 # Copy the entrypoint script (this will be overridden by the actual file copy later)
 COPY entrypoint.sh /app/
