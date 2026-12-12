@@ -32,3 +32,19 @@ def test_reset_password_is_limited(client):
     codes = [client.post('/api/auth/reset-password', json={'token': 'nope', 'password': 'long enough pw'}).status_code
              for _ in range(6)]
     assert codes[5] == 429
+
+
+def test_sign_up_is_limited(client):
+    codes = [client.post('/api/auth/register', json={'email': f'u{i}@example.com', 'password': 'short'}).status_code
+             for i in range(6)]
+    assert codes[:5] == [400] * 5
+    assert codes[5] == 429
+
+
+def test_only_the_hop_added_by_the_proxy_is_trusted(client, make_user):
+    """A client cannot pick its address by sending its own X-Forwarded-For."""
+    make_user(email='owner@example.com')
+    for i in range(10):
+        # nginx appends the real address after whatever the client sent
+        _login(client, ip=f'10.0.0.{i}, 203.0.113.10')
+    assert _login(client, ip='10.0.0.99, 203.0.113.10').status_code == 429
