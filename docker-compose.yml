@@ -45,7 +45,7 @@ services:
       - MAIL_PORT=${MAIL_PORT:-587}
       - MAIL_USERNAME=${MAIL_USERNAME:-}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
-      - MAIL_DEFAULT_SENDER=${MAIL_DEFAULT_SENDER:-noreply@propertypal.com}
+      - MAIL_DEFAULT_SENDER=${MAIL_DEFAULT_SENDER:-}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1,http://frontend:3000}
       # Demo mode settings

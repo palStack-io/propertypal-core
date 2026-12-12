@@ -15,7 +15,7 @@ from config import DemoConfig
 # Demo accounts configuration
 DEMO_ACCOUNTS = [
     {
-        'email': 'demo@propertypal.com',
+        'email': 'demo@example.com',
         'password': 'Demo123!',
         'first_name': 'Demo',
         'last_name': 'User',
@@ -33,7 +33,7 @@ DEMO_ACCOUNTS = [
         }
     },
     {
-        'email': 'demo2@propertypal.com',
+        'email': 'demo2@example.com',
         'password': 'Demo123!',
         'first_name': 'Jane',
         'last_name': 'Smith',
@@ -51,7 +51,7 @@ DEMO_ACCOUNTS = [
         }
     },
     {
-        'email': 'demo3@propertypal.com',
+        'email': 'demo3@example.com',
         'password': 'Demo123!',
         'first_name': 'Mike',
         'last_name': 'Johnson',

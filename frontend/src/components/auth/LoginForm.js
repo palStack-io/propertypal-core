@@ -82,7 +82,7 @@ const LoginForm = () => {
           // Check if this is a demo account and store login time
           const isDemoAccount = response.user.email &&
                                response.user.email.startsWith('demo') &&
-                               response.user.email.endsWith('@propertypal.com');
+                               response.user.email.endsWith('@example.com');
 
           if (isDemoAccount) {
             localStorage.setItem('demoLoginTime', Date.now().toString());

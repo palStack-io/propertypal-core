@@ -79,7 +79,7 @@ services:
       FRONTEND_URL: http://localhost    # ← set to your public URL
 
       # ── Email Verification ────────────────────────────────────────────────
-      # Set to false once SMTP is configured — required for invitation links
+      # Set to false once SMTP is configured: accounts added later then confirm their email
       SKIP_EMAIL_VERIFICATION: "true"
 
       # ── Email / SMTP (leave blank to disable email features) ──────────────
@@ -87,7 +87,7 @@ services:
       MAIL_PORT: "587"
       MAIL_USERNAME: ""
       MAIL_PASSWORD: ""
-      MAIL_DEFAULT_SENDER: noreply@propertypal.com
+      MAIL_DEFAULT_SENDER: ""   # your From address, e.g. property@your-domain; blank = MAIL_USERNAME
 
       # ── Demo Mode (optional) ──────────────────────────────────────────────
       DEMO_MODE: "false"
