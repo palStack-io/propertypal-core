@@ -121,26 +121,13 @@ def create_app(config_class=Config):
     
     @app.route('/uploads/<path:filename>')
     def serve_uploads(filename):
-        # Make sure we're using the absolute path for UPLOAD_FOLDER
-        upload_folder = app.config['UPLOAD_FOLDER']
-        if not os.path.isabs(upload_folder):
-            upload_folder = os.path.join(app.root_path, upload_folder)
-            
-        full_path = os.path.join(upload_folder, filename)
-        print(f"Requested file: {filename}")
-        print(f"Full path: {full_path}")
-        print(f"File exists: {os.path.exists(full_path)}")
-        
-        if not os.path.exists(full_path):
-            return "File not found", 404
-            
-        # Extract the directory from the full path
-        directory = os.path.dirname(full_path)
-        # Extract just the filename part
-        basename = os.path.basename(full_path)
-        
-        return send_from_directory(directory, basename)
-   
+        """Serve an uploaded file when the backend runs without nginx (development).
+
+        send_from_directory joins the name safely: anything that would resolve
+        outside UPLOAD_FOLDER is a 404. In the Docker setup nginx serves
+        /uploads/ itself and this route is never reached.
+        """
+        return send_from_directory(os.path.abspath(app.config['UPLOAD_FOLDER']), filename)
 
     @app.route('/health', methods=['GET'])
     def health_check():
