@@ -55,7 +55,7 @@ version:
 - Quick start is three commands, with `scripts/setup-env.sh` writing `.env` with generated secrets.
 - Demo accounts use `@example.com` addresses.
 - `MAIL_USE_SSL`, `CORS_ALLOWED_ORIGINS` and `TRUSTED_PROXY_COUNT` are passed through by every compose file.
-- Python 3.12, Node 22, and current versions of Flask, SQLAlchemy, the JWT library and the frontend packages.
+- Python 3.15, Node 26, and current versions of Flask, SQLAlchemy, the JWT library and the frontend packages.
   Dependabot watches them.
 - The API and Home Assistant guides use the address propertyPal is served at, and the Home Assistant example uses a
   REST sensor (Home Assistant has no REST to-do list).
