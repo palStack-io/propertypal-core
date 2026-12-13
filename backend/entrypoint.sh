@@ -13,6 +13,8 @@ if [ "$(id -u)" = "0" ]; then
         mkdir -p "$UPLOADS"
         find "$UPLOADS" \! -user "$APP_USER" -exec chown "$APP_USER:$APP_USER" {} + \
             -exec chmod u+rwX,go+rX {} +
+        # setpriv keeps root's HOME; gunicorn writes its control socket there
+        export HOME=/home/propertypal
         exec setpriv --reuid="$APP_USER" --regid="$APP_USER" --init-groups "$0" "$@"
     fi
 fi
