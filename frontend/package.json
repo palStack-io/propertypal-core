@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@headlessui/react": "^1.7.14",
+    "@headlessui/react": "^2.2.10",
     "@heroicons/react": "^2.0.17",
     "axios": "^1.22.0",
     "date-fns": "^4.4.0",
