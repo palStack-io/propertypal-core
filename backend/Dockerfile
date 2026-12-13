@@ -26,8 +26,12 @@ RUN pip install --upgrade pip && \
 COPY entrypoint.sh /app/
 RUN chmod +x /app/entrypoint.sh
 
-# Create upload directories with proper permissions
-RUN mkdir -p /app/uploads/documents/photos && \
+# The server runs as this user, not root. entrypoint.sh starts as root only to
+# hand the uploads volume to it (older versions wrote it as root), then drops to it.
+RUN groupadd --system --gid 10001 propertypal && \
+    useradd --system --uid 10001 --gid propertypal --create-home --home-dir /home/propertypal propertypal && \
+    mkdir -p /app/uploads/documents/photos && \
+    chown -R propertypal:propertypal /app/uploads && \
     chmod -R 755 /app/uploads
 
 
