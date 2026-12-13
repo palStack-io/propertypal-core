@@ -142,3 +142,25 @@ def test_rows_outside_the_old_folder_are_left_alone(app, tmp_path, make_user, ma
     assert move_legacy_uploads(app, legacy_root=legacy_root, log=lambda *_: None) == (0, 0)
     db.session.refresh(doc)
     assert doc.file_path == lookalike
+
+
+def test_links_in_or_as_the_old_folder_are_not_followed(app, tmp_path, make_user, make_property):
+    """entrypoint.sh leaves a linked old folder alone; the move does the same."""
+    from app.legacy_uploads import move_legacy_uploads
+
+    elsewhere = tmp_path / 'elsewhere'
+    (elsewhere / 'documents').mkdir(parents=True)
+    (elsewhere / 'documents' / 'keep.txt').write_text('not an upload')
+
+    linked_root = tmp_path / 'linked-old-uploads'
+    linked_root.symlink_to(elsewhere)
+    assert move_legacy_uploads(app, legacy_root=str(linked_root), log=lambda *_: None)[0] == 0
+
+    real_root = tmp_path / 'old-image-uploads'
+    (real_root / 'documents').mkdir(parents=True)
+    (real_root / 'documents' / 'link.txt').symlink_to(elsewhere / 'documents' / 'keep.txt')
+    assert move_legacy_uploads(app, legacy_root=str(real_root), log=lambda *_: None)[0] == 0
+
+    assert (elsewhere / 'documents' / 'keep.txt').read_text() == 'not an upload'
+    assert not os.path.lexists(os.path.join(app.config['UPLOAD_FOLDER'], 'documents', 'keep.txt'))
+    assert not os.path.lexists(os.path.join(app.config['UPLOAD_FOLDER'], 'documents', 'link.txt'))

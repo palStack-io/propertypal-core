@@ -26,6 +26,10 @@ RUN pip install --upgrade pip && \
 COPY entrypoint.sh /app/
 RUN chmod +x /app/entrypoint.sh
 
+# The app user's home, also when the container is started with --user 10001:
+# gunicorn keeps a control socket under $HOME, and root's home is not writable.
+ENV HOME=/home/propertypal
+
 # The server runs as this user, not root. entrypoint.sh starts as root only to
 # hand the uploads volume to it (older versions wrote it as root), then drops to it.
 RUN groupadd --system --gid 10001 propertypal && \
