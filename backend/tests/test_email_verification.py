@@ -58,3 +58,9 @@ def test_debug_and_demo_flags_do_not_skip_verification(app, client, flag):
 
     res = client.post('/api/auth/login', json={'email': 'unverified@example.com', 'password': 'a long password'})
     assert res.status_code == 401
+
+
+def test_an_address_registered_in_another_letter_case_is_refused(client, open_registration):
+    res = _register(client, email='Owner@Example.com')
+    assert res.status_code == 409
+    assert User.query.count() == 1
