@@ -9,6 +9,7 @@ import hashlib
 import os
 import secrets
 from datetime import datetime, timedelta
+from sqlalchemy import text
 
 # Create blueprint
 auth_bp = Blueprint('auth', __name__)
@@ -39,6 +40,21 @@ CORE_CAPABILITIES = {
 }
 
 
+# Any fixed number; it names the lock that serialises sign-ups.
+REGISTRATION_LOCK_KEY = 7310001
+
+
+def _lock_registration():
+    """Hold a database lock until this request's transaction ends.
+
+    Sign-up reads how many accounts exist and then adds one. Without the lock,
+    two sign-ups at the same moment could both see none and both become the
+    first account. SQLite (used only in tests) writes one at a time already.
+    """
+    if db.engine.dialect.name == 'postgresql':
+        db.session.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key': REGISTRATION_LOCK_KEY})
+
+
 @auth_bp.route('/register', methods=['POST'])
 @limiter.limit("5 per minute")
 def register():
@@ -56,6 +72,8 @@ def register():
     problem = password_problem(data.get('password'))
     if problem:
         return jsonify({"error": problem}), 400
+
+    _lock_registration()
 
     # Check if email already exists
     existing_user = User.query.filter_by(email=data.get('email')).first()
