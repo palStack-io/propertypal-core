@@ -28,6 +28,7 @@
 !run.sh
 !docker-entrypoint.sh
 !backend/entrypoint.sh
+!backend/own_uploads.sh
 !frontend/docker-entrypoint.sh
 !scripts/setup-env.sh
 
