@@ -29,6 +29,8 @@ version:
 - New passwords must be at least 8 characters.
 - Changing your password signs out every other session and returns new tokens to the device you used.
 - Changing your account email asks for your current password.
+- A changed account email is unconfirmed until its link is opened. With mail set up, the link goes to the new
+  address; without mail, the change is refused unless `SKIP_EMAIL_VERIFICATION` is on.
 - Email verification is skipped only when `SKIP_EMAIL_VERIFICATION` is on (demo mode turns it on); debug mode no
   longer skips it.
 - Seasonal checklist items can be read and changed only for your own property.
