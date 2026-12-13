@@ -32,6 +32,7 @@ version:
 - Email verification is skipped only when `SKIP_EMAIL_VERIFICATION` is on (demo mode turns it on); debug mode no
   longer skips it.
 - Seasonal checklist items can be read and changed only for your own property.
+- Two sign-ups at the same moment can no longer both become the first account.
 - The database password is no longer written to the logs.
 
 ### Fixed
