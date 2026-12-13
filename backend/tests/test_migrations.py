@@ -9,7 +9,7 @@ from alembic.migration import MigrationContext
 
 from tests.conftest import TestConfig
 
-HEAD = '0003_users_is_admin'
+HEAD = '0004_users_pending_email'
 
 
 @pytest.fixture
