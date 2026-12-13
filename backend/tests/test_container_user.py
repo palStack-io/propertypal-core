@@ -19,3 +19,10 @@ def test_entrypoint_hands_over_uploads_then_drops_root():
     # ownership is fixed before dropping, and both happen before any app work
     assert chown < drop
     assert script.index('exec setpriv') < first_db_step
+
+
+def test_entrypoint_gives_the_app_user_its_own_home():
+    # gunicorn keeps a control socket under $HOME; root's home is not writable
+    script = (BACKEND / 'entrypoint.sh').read_text()
+    assert 'export HOME=/home/propertypal' in script
+    assert script.index('export HOME=/home/propertypal') < script.index('exec setpriv')
