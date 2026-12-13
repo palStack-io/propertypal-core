@@ -67,7 +67,8 @@ def test_token_for_a_deleted_account_is_refused(app, client, make_user):
     assert client.get('/api/auth/me', headers=headers).status_code == 401
 
 
-def test_email_change_needs_the_current_password(client, make_user):
+def test_email_change_needs_the_current_password(app, client, make_user):
+    app.config['SKIP_EMAIL_VERIFICATION'] = True  # no mail in tests; see test_email_change_verification
     _, headers = make_user(email='owner@example.com', password='first password')
 
     res = client.put('/api/users/profile', headers=headers, json={'email': 'new@example.com'})
