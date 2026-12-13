@@ -45,7 +45,7 @@ def test_with_mail_the_change_waits_for_the_link(app, client, make_user, monkeyp
     assert user.pending_email == 'new@example.com'
     assert [m.recipients for m in sent] == [['new@example.com']]
     token = _token(sent[0])
-    assert user.verification_token != token  # stored hashed
+    assert user.pending_email_token not in (None, token)  # stored hashed
 
     # The old address still signs in; the new one does not yet
     assert _login(client, 'owner@example.com').status_code == 200
@@ -143,3 +143,42 @@ def test_without_mail_and_verification_required_it_is_refused(app, client, make_
     db.session.refresh(user)
     assert user.email == 'owner@example.com' and user.email_verified is True
     assert user.pending_email is None
+
+
+def test_a_token_for_the_current_address_does_not_confirm_the_pending_one(app, client, make_user, monkeypatch):
+    sent = _with_mail(app, monkeypatch)
+    user, headers = make_user(email='owner@example.com', password='first password')
+    user.email_verified = False  # an account still confirming its own address
+    db.session.commit()
+    app.config['SKIP_EMAIL_VERIFICATION'] = True
+    assert _change(client, headers).status_code == 200
+    app.config['SKIP_EMAIL_VERIFICATION'] = False
+    monkeypatch.setattr('app.api.auth.send_verification_email',
+                        lambda u, url, **kw: sent.append(type('M', (), {'html': f'token={url.split("token=")[1]}"',
+                                                                         'recipients': [u.email]})()))
+    # A new link for the current address
+    assert client.post('/api/auth/resend-verification',
+                       json={'email': 'owner@example.com'}).status_code == 200
+    assert sent[-1].recipients == ['owner@example.com']
+
+    assert client.post('/api/auth/verify-email', json={'token': _token(sent[-1])}).status_code == 200
+
+    db.session.refresh(user)
+    assert user.email == 'owner@example.com' and user.email_verified is True
+    assert user.pending_email == 'new@example.com'
+
+
+def test_a_second_change_retires_the_first_link(app, client, make_user, monkeypatch):
+    sent = _with_mail(app, monkeypatch)
+    user, headers = make_user(email='owner@example.com', password='first password')
+    assert _change(client, headers, email='first@example.com').status_code == 200
+    assert _change(client, headers, email='second@example.com').status_code == 200
+    first, second = _token(sent[0]), _token(sent[1])
+
+    assert client.post('/api/auth/verify-email', json={'token': first}).status_code == 400
+    db.session.refresh(user)
+    assert user.email == 'owner@example.com' and user.pending_email == 'second@example.com'
+
+    assert client.post('/api/auth/verify-email', json={'token': second}).status_code == 200
+    db.session.refresh(user)
+    assert user.email == 'second@example.com' and user.pending_email is None

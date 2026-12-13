@@ -302,21 +302,18 @@ def verify_email():
     if not data or not data.get('token'):
         return jsonify({"error": "Verification token is required"}), 400
     
-    # Find user by the token's hash
-    user = User.query.filter_by(verification_token=hash_token(str(data.get('token')))).first()
-    
-    # Check if user exists and token is valid/not expired
-    if not user or not user.verification_token_expiry or user.verification_token_expiry < datetime.utcnow():
-        return jsonify({"error": "Invalid or expired verification token"}), 400
-    
-    # Clear verification token and expiry
-    user.verification_token = None
-    user.verification_token_expiry = None
+    token_hash = hash_token(str(data.get('token')))
+    now = datetime.utcnow()
 
-    # A changed address (users.update_profile) becomes the sign-in address now
-    if user.pending_email:
+    # A link sent to a new address (users.update_profile) makes that address
+    # the sign-in address. Only its own token does: it is stored apart from
+    # the token that confirms the current address.
+    user = User.query.filter_by(pending_email_token=token_hash).first()
+    if user and user.pending_email and user.pending_email_token_expiry and user.pending_email_token_expiry >= now:
         new_email = user.pending_email
         user.pending_email = None
+        user.pending_email_token = None
+        user.pending_email_token_expiry = None
         if email_taken(new_email, user.id):
             db.session.commit()
             return jsonify({"error": "That email address is now used by another account. "
@@ -327,6 +324,17 @@ def verify_email():
         user.reset_token_expiry = None
         db.session.commit()
         return jsonify({"message": "Your new email address is confirmed. Use it to sign in from now on."}), 200
+
+    # Otherwise it confirms the account's current address; a pending one is left alone
+    user = User.query.filter_by(verification_token=token_hash).first()
+
+    # Check if user exists and token is valid/not expired
+    if not user or not user.verification_token_expiry or user.verification_token_expiry < now:
+        return jsonify({"error": "Invalid or expired verification token"}), 400
+
+    # Clear verification token and expiry
+    user.verification_token = None
+    user.verification_token_expiry = None
 
     # Mark email as verified
     user.email_verified = True

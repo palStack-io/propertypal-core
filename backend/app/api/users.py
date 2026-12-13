@@ -78,9 +78,10 @@ def update_profile():
         user.reset_token_expiry = None
         if mail_ready:
             token = secrets.token_urlsafe(32)
+            # Replaces any earlier pending address, and with it that address's link
             user.pending_email = new_email
-            user.verification_token = hash_token(token)
-            user.verification_token_expiry = datetime.utcnow() + timedelta(hours=24)
+            user.pending_email_token = hash_token(token)
+            user.pending_email_token_expiry = datetime.utcnow() + timedelta(hours=24)
             frontend_url = current_app.config.get('FRONTEND_URL', 'http://localhost:3000')
             sent = send_verification_email(user, f"{frontend_url}/verify-email?token={token}",
                                            to=new_email, wait=True)
@@ -93,6 +94,8 @@ def update_profile():
             user.email = new_email
             user.email_verified = False
             user.pending_email = None
+            user.pending_email_token = None
+            user.pending_email_token_expiry = None
             user.verification_token = None
             user.verification_token_expiry = None
 
