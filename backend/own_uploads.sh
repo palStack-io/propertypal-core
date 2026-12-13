@@ -14,6 +14,11 @@ dir=$1
 user=$2
 group=$3
 
+# "folder/" would resolve a link before the check below; drop trailing slashes
+while [ "$dir" != "/" ] && [ "${dir%/}" != "$dir" ]; do
+    dir=${dir%/}
+done
+
 if [ -L "$dir" ]; then
     echo "Refusing to start: the upload folder $dir is a symbolic link. Mount a real folder or volume there." >&2
     exit 1

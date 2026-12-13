@@ -71,3 +71,32 @@ def test_a_missing_folder_is_created(tmp_path):
     uploads = tmp_path / 'new' / 'uploads'
     assert _run(uploads).returncode == 0
     assert uploads.is_dir()
+
+
+def test_a_trailing_slash_does_not_hide_a_linked_folder(tmp_path):
+    real = tmp_path / 'elsewhere'
+    real.mkdir()
+    secret = real / 'secret.txt'
+    secret.write_text('x')
+    secret.chmod(0o600)
+    uploads = tmp_path / 'uploads'
+    uploads.symlink_to(real)
+
+    res = _run(f'{uploads}//')
+
+    assert res.returncode != 0
+    assert _mode(secret) == 0o600
+
+
+def test_a_linked_folder_inside_is_not_entered(tmp_path):
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    private = outside / 'private.txt'
+    private.write_text('x')
+    private.chmod(0o600)
+    uploads = tmp_path / 'uploads'
+    uploads.mkdir()
+    (uploads / 'documents').symlink_to(outside)
+
+    assert _run(uploads).returncode == 0
+    assert _mode(private) == 0o600
