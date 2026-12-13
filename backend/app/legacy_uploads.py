@@ -30,10 +30,15 @@ def move_legacy_uploads(app, legacy_root=None, log=print):
         return 0, 0
 
     moved = 0
-    if os.path.isdir(legacy_root):
+    # Symbolic links are not followed: a linked old folder, or a link inside it,
+    # may point anywhere (entrypoint.sh leaves a linked folder alone too)
+    if os.path.isdir(legacy_root) and not os.path.islink(legacy_root):
         for dirpath, _dirnames, filenames in os.walk(legacy_root):
             for name in filenames:
                 source = os.path.join(dirpath, name)
+                if os.path.islink(source):
+                    log(f"Legacy upload is a symbolic link, left in place: {source}")
+                    continue
                 target = os.path.join(new_root, os.path.relpath(source, legacy_root))
                 if os.path.exists(target):
                     log(f"Legacy upload already in place, left the old copy: {target}")
