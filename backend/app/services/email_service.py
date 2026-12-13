@@ -10,8 +10,12 @@ def send_async_email(app, msg):
     with app.app_context():
         mail.send(msg)
 
-def send_email(subject, recipients, html_body, sender=None):
-    """Send an email"""
+def send_email(subject, recipients, html_body, sender=None, wait=False):
+    """Send an email. Returns False when it was not sent.
+
+    By default it is sent in the background and a failure there is only logged.
+    With wait=True it is sent before this returns, and a failure returns False.
+    """
     app = current_app._get_current_object()
     sender = sender or current_app.config.get('MAIL_DEFAULT_SENDER') or current_app.config.get('MAIL_USERNAME')
     if not sender:
@@ -22,7 +26,15 @@ def send_email(subject, recipients, html_body, sender=None):
                  sender=sender,
                  recipients=recipients)
     msg.html = html_body
-    
+
+    if wait:
+        try:
+            mail.send(msg)
+        except Exception:
+            current_app.logger.exception("Email not sent (%s)", subject)
+            return False
+        return True
+
     # Send email asynchronously to not block the request
     Thread(target=send_async_email, args=(app, msg)).start()
     return True
@@ -89,8 +101,11 @@ def send_welcome_email(user):
     
     send_email(subject, recipients, html_body)
 
-def send_verification_email(user, verification_url):
-    """Send email verification link to new user"""
+def send_verification_email(user, verification_url, to=None, wait=False):
+    """Send an email verification link, to the account's address or to ``to``.
+
+    Returns False when it was not sent (see send_email).
+    """
     # Check if verification_url is a path only and needs the frontend URL
     if verification_url.startswith('/') or not (verification_url.startswith('http://') or verification_url.startswith('https://')):
         frontend_url = get_frontend_url()
@@ -101,7 +116,7 @@ def send_verification_email(user, verification_url):
             verification_url = f"{frontend_url}{verification_url if verification_url.startswith('/') else '/'+verification_url}"
     
     subject = "Verify your propertyPal email"
-    recipients = [user.email]
+    recipients = [to or user.email]
 
     html_body = f"""
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px 24px; background: #0f172a; color: #e2e8f0; border-radius: 12px;">
@@ -119,4 +134,4 @@ def send_verification_email(user, verification_url):
     </div>
     """
     
-    send_email(subject, recipients, html_body)
+    return send_email(subject, recipients, html_body, wait=wait)

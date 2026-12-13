@@ -9,7 +9,7 @@ from alembic.migration import MigrationContext
 
 from tests.conftest import TestConfig
 
-HEAD = '0003_users_is_admin'
+HEAD = '0004_users_pending_email'
 
 
 @pytest.fixture
@@ -140,3 +140,22 @@ def test_upgrade_twice_is_a_no_op(bare_app):
     _upgrade(bare_app)
     _upgrade(bare_app)
     assert _current_revision(db.engine) == HEAD
+
+
+def test_install_at_0003_gets_the_pending_email_columns(bare_app):
+    """An install already upgraded to 0003 by the previous release."""
+    from app import db
+    db.create_all()
+    with db.engine.begin() as conn:
+        for col in ('pending_email_token_expiry', 'pending_email_token', 'pending_email'):
+            conn.execute(sa.text(f'ALTER TABLE users DROP COLUMN {col}'))
+        conn.execute(sa.text('CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)'))
+        conn.execute(sa.text("INSERT INTO alembic_version VALUES ('0003_users_is_admin')"))
+    _seed_owner(db.engine)
+
+    _upgrade(bare_app)
+
+    assert _current_revision(db.engine) == HEAD
+    assert _schema_drift(db.engine, db.metadata) == []
+    with db.engine.connect() as conn:
+        assert conn.execute(sa.text('SELECT email FROM users')).scalar() == 'owner@example.com'

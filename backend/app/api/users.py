@@ -4,7 +4,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity, create_access_tok
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db, limiter
 from app.models.user import User
-from app.api.auth import password_problem, hash_token
+from app.api.auth import password_problem, hash_token, email_taken
 from app.services.email_service import send_verification_email
 from datetime import datetime, timedelta
 from flask import current_app
@@ -28,7 +28,9 @@ def get_profile():
         "email": user.email,
         "first_name": user.first_name,
         "last_name": user.last_name,
-        "phone": user.phone
+        "phone": user.phone,
+        "email_verified": user.email_verified,
+        "pending_email": user.pending_email,
     }), 200
 
 @users_bp.route('/profile', methods=['PUT'])
@@ -54,40 +56,53 @@ def update_profile():
     if 'phone' in data:
         user.phone = data['phone']
     
-    # Update email only if it's different and not already taken. Changing the
-    # sign-in address needs the current password.
-    if 'email' in data and data['email'] != user.email:
-        new_email = data['email'].strip() if isinstance(data['email'], str) else ''
-        if '@' not in new_email or len(new_email) > 255:
+    # Changing the sign-in address needs the current password. With mail set up,
+    # the new address is kept as pending_email and a link goes to it; email
+    # changes only when the link is opened, so the old address keeps working
+    # until then. Without mail, the change is refused unless verification is
+    # skipped on this server, in which case it applies at once.
+    new_email = data.get('email')
+    if isinstance(new_email, str):
+        new_email = new_email.strip()
+    if 'email' in data and new_email != user.email:
+        if not isinstance(new_email, str) or '@' not in new_email or len(new_email) > 255:
             return jsonify({"error": "Enter a valid email address"}), 400
-        data['email'] = new_email
         if not data.get('current_password') or not user.verify_password(data['current_password']):
             return jsonify({"error": "Enter your current password to change your email address"}), 403
-        existing_user = User.query.filter_by(email=data['email']).first()
-        if existing_user:
+        if email_taken(new_email, user.id):
             return jsonify({"error": "Email already in use"}), 400
-        # A new address has not been confirmed. With mail set up, a link goes to it.
-        # Without mail, the change is refused when verification is required, or
-        # the account could not sign in again.
         mail_ready = bool(current_app.config.get('MAIL_DEFAULT_SENDER') or current_app.config.get('MAIL_USERNAME'))
         skip_verification = current_app.config.get('SKIP_EMAIL_VERIFICATION', False)
         if not mail_ready and not skip_verification:
             return jsonify({"error": "Email is not set up on this server, so a new address cannot be confirmed"}), 400
-        user.email = data['email']
-        user.email_verified = False
-        user.verification_token = None
-        user.verification_token_expiry = None
+        # A reset link sent to the old address should not outlive the change
+        user.reset_token = None
+        user.reset_token_expiry = None
         if mail_ready:
             token = secrets.token_urlsafe(32)
-            user.verification_token = hash_token(token)
-            user.verification_token_expiry = datetime.utcnow() + timedelta(hours=24)
-            verification_sent = token
-    
+            # Replaces any earlier pending address, and with it that address's link
+            user.pending_email = new_email
+            user.pending_email_token = hash_token(token)
+            user.pending_email_token_expiry = datetime.utcnow() + timedelta(hours=24)
+            frontend_url = current_app.config.get('FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+            sent = send_verification_email(user, f"{frontend_url}/verify-email?token={token}",
+                                           to=new_email, wait=True)
+            if not sent:
+                db.session.rollback()
+                return jsonify({"error": "The confirmation email could not be sent, so nothing was "
+                                         "changed. Check the server's mail settings."}), 502
+            verification_sent = True
+        else:
+            user.email = new_email
+            user.email_verified = False
+            user.pending_email = None
+            user.pending_email_token = None
+            user.pending_email_token_expiry = None
+            user.verification_token = None
+            user.verification_token_expiry = None
+
     db.session.commit()
-    if verification_sent:
-        frontend_url = current_app.config.get('FRONTEND_URL', 'http://localhost:3000')
-        send_verification_email(user, f"{frontend_url}/verify-email?token={verification_sent}")
-    
+
     return jsonify({
         "message": "Profile updated successfully",
         "user": {
@@ -96,7 +111,8 @@ def update_profile():
             "first_name": user.first_name,
             "last_name": user.last_name,
             "phone": user.phone,
-            "email_verified": user.email_verified
+            "email_verified": user.email_verified,
+            "pending_email": user.pending_email,
         },
         "verification_sent": bool(verification_sent)
     }), 200

@@ -30,6 +30,12 @@ class User(db.Model):
     email_verified = db.Column(db.Boolean, default=False)
     verification_token = db.Column(db.String(255), nullable=True)
     verification_token_expiry = db.Column(db.DateTime, nullable=True)
+    # A new sign-in address waiting for its confirmation link; email changes when it is opened.
+    # Its token is kept apart from verification_token (which confirms the current
+    # address), so only the link sent to this address can make it the sign-in address.
+    pending_email = db.Column(db.String(255), nullable=True)
+    pending_email_token = db.Column(db.String(255), nullable=True)
+    pending_email_token_expiry = db.Column(db.DateTime, nullable=True)
     @property
     def password(self):
         raise AttributeError('password is not a readable attribute')
