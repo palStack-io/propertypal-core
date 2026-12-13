@@ -56,10 +56,16 @@ def _lock_registration():
 
     Sign-up reads how many accounts exist and then adds one. Without the lock,
     two sign-ups at the same moment could both see none and both become the
-    first account. SQLite (used only in tests) writes one at a time already.
+    first account. Postgres takes an advisory lock. SQLite takes its write lock
+    now (BEGIN IMMEDIATE) instead of at the first insert, so the second sign-up
+    waits here and then counts the first one's account. This must be the first
+    statement of the request's transaction.
     """
-    if db.engine.dialect.name == 'postgresql':
+    dialect = db.engine.dialect.name
+    if dialect == 'postgresql':
         db.session.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key': REGISTRATION_LOCK_KEY})
+    elif dialect == 'sqlite':
+        db.session.execute(text('BEGIN IMMEDIATE'))
 
 
 @auth_bp.route('/register', methods=['POST'])

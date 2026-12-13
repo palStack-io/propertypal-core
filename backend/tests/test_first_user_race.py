@@ -1,4 +1,7 @@
-"""Two sign-ups at the same moment cannot both become the first account."""
+"""Two sign-ups at the same moment cannot both become the first account.
+
+On Postgres and on a SQLite file (each thread with its own connection).
+"""
 import os
 import threading
 import time
@@ -12,8 +15,7 @@ needs_postgres = pytest.mark.skipif(not os.environ.get('TEST_DATABASE_URL'),
                                     reason='needs Postgres (TEST_DATABASE_URL)')
 
 
-@needs_postgres
-def test_only_one_of_two_simultaneous_sign_ups_succeeds(app):
+def _two_sign_ups_at_once(app):
     with app.app_context():
         engine = db.engine
 
@@ -43,7 +45,12 @@ def test_only_one_of_two_simultaneous_sign_ups_succeeds(app):
     finally:
         event.remove(engine, 'before_cursor_execute', slow_count)
 
-    assert sorted(results) == [201, 403]
+    return sorted(results)
+
+
+@needs_postgres
+def test_only_one_of_two_simultaneous_sign_ups_succeeds(app):
+    assert _two_sign_ups_at_once(app) == [201, 403]
 
 
 def test_sign_up_takes_the_lock(client, monkeypatch):
@@ -51,3 +58,28 @@ def test_sign_up_takes_the_lock(client, monkeypatch):
     monkeypatch.setattr('app.api.auth._lock_registration', lambda: calls.append(1))
     client.post('/api/auth/register', json={'email': 'a@example.com', 'password': 'long enough pw'})
     assert calls == [1]
+
+
+@pytest.fixture
+def sqlite_file_app(tmp_path, monkeypatch):
+    """An app on a SQLite file, where each thread has its own connection."""
+    if os.environ.get('TEST_DATABASE_URL'):
+        pytest.skip('SQLite only')
+    monkeypatch.setenv('UPLOAD_FOLDER', str(tmp_path / 'uploads'))
+    from app import create_app, limiter
+    from tests.conftest import TestConfig
+
+    class FileConfig(TestConfig):
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{tmp_path / 'race.db'}"
+
+    app = create_app(FileConfig)
+    limiter.reset()
+    with app.app_context():
+        db.create_all()
+        yield app
+        db.session.remove()
+        db.drop_all()
+
+
+def test_sqlite_lets_only_one_of_two_simultaneous_sign_ups_succeed(sqlite_file_app):
+    assert _two_sign_ups_at_once(sqlite_file_app) == [201, 403]
