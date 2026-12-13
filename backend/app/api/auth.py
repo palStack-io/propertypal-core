@@ -9,7 +9,7 @@ import hashlib
 import os
 import secrets
 from datetime import datetime, timedelta
-from sqlalchemy import text
+from sqlalchemy import func, text
 
 # Create blueprint
 auth_bp = Blueprint('auth', __name__)
@@ -28,6 +28,13 @@ def password_problem(password):
 def hash_token(token):
     """Reset and verification tokens are stored as SHA-256 hashes; the raw token only goes in the email."""
     return hashlib.sha256(token.encode()).hexdigest()
+
+def email_taken(email, except_user_id=None):
+    """True when another account already signs in with this address, in any letter case."""
+    query = User.query.filter(func.lower(User.email) == email.lower())
+    if except_user_id is not None:
+        query = query.filter(User.id != except_user_id)
+    return db.session.query(query.exists()).scalar()
 
 # Only declare features that core actually supports. Any key absent here is treated
 # as False by the client, so new premium features need no changes in core.
@@ -81,9 +88,8 @@ def register():
 
     _lock_registration()
 
-    # Check if email already exists
-    existing_user = User.query.filter_by(email=data.get('email')).first()
-    if existing_user:
+    # Check if email already exists, in any letter case
+    if email_taken(str(data.get('email')).strip()):
         return jsonify({"error": "Email already registered"}), 409
 
     # Check user count - block registration unless ALLOW_REGISTRATION is enabled
@@ -301,20 +307,46 @@ def verify_email():
     if not data or not data.get('token'):
         return jsonify({"error": "Verification token is required"}), 400
     
-    # Find user by the token's hash
-    user = User.query.filter_by(verification_token=hash_token(str(data.get('token')))).first()
-    
+    token_hash = hash_token(str(data.get('token')))
+    now = datetime.utcnow()
+
+    # A link sent to a new address (users.update_profile) makes that address
+    # the sign-in address. Only its own token does: it is stored apart from
+    # the token that confirms the current address.
+    user = User.query.filter_by(pending_email_token=token_hash).first()
+    if user and user.pending_email and user.pending_email_token_expiry and user.pending_email_token_expiry >= now:
+        new_email = user.pending_email
+        user.pending_email = None
+        user.pending_email_token = None
+        user.pending_email_token_expiry = None
+        if email_taken(new_email, user.id):
+            db.session.commit()
+            return jsonify({"error": "That email address is now used by another account. "
+                                     "Your address was not changed."}), 409
+        user.email = new_email
+        user.email_verified = True
+        # Older links for the previous address stop working too
+        user.verification_token = None
+        user.verification_token_expiry = None
+        user.reset_token = None
+        user.reset_token_expiry = None
+        db.session.commit()
+        return jsonify({"message": "Your new email address is confirmed. Use it to sign in from now on."}), 200
+
+    # Otherwise it confirms the account's current address; a pending one is left alone
+    user = User.query.filter_by(verification_token=token_hash).first()
+
     # Check if user exists and token is valid/not expired
-    if not user or not user.verification_token_expiry or user.verification_token_expiry < datetime.utcnow():
+    if not user or not user.verification_token_expiry or user.verification_token_expiry < now:
         return jsonify({"error": "Invalid or expired verification token"}), 400
-    
-    # Mark email as verified
-    user.email_verified = True
-    
+
     # Clear verification token and expiry
     user.verification_token = None
     user.verification_token_expiry = None
-    
+
+    # Mark email as verified
+    user.email_verified = True
+
     db.session.commit()
     
     # Now send the welcome email since the user is verified

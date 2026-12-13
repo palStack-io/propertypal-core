@@ -2,17 +2,13 @@
 set -e
 
 APP_USER=propertypal
-UPLOADS=/app/uploads
+UPLOADS=${UPLOAD_FOLDER:-/app/uploads}
 
-# Started as root: make the uploads volume the app user's, then run this script
-# again as that user. Only files it does not own yet are changed, so after the
-# first start this is quick. Files stay readable by everyone, because nginx
-# serves them from the same volume.
+# Started as root: make the uploads volume the app user's (own_uploads.sh, which
+# never follows a symbolic link), then run this script again as that user.
 if [ "$(id -u)" = "0" ]; then
     if id "$APP_USER" > /dev/null 2>&1; then
-        mkdir -p "$UPLOADS"
-        find "$UPLOADS" \! -user "$APP_USER" -exec chown "$APP_USER:$APP_USER" {} + \
-            -exec chmod u+rwX,go+rX {} +
+        bash "$(dirname "$0")/own_uploads.sh" "$UPLOADS" "$APP_USER" "$APP_USER"
         # setpriv keeps root's HOME; gunicorn writes its control socket there
         export HOME=/home/propertypal
         exec setpriv --reuid="$APP_USER" --regid="$APP_USER" --init-groups "$0" "$@"
