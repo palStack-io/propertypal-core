@@ -1,5 +1,5 @@
 # Build stage
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 
 # Set working directory
 WORKDIR /app
@@ -17,7 +17,7 @@ COPY . .
 RUN npm run build
 
 # Runtime stage - using node instead of nginx
-FROM node:22-alpine
+FROM node:26-alpine
 
 # Create app directory
 WORKDIR /app
