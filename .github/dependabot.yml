@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # SQLAlchemy 2.1 reads postgresql:// URLs with psycopg 3, which is not installed;
+      # every database connection fails. Revisit when moving off psycopg2.
+      - dependency-name: sqlalchemy
+        versions: [">=2.1"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -14,6 +19,15 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Both need a build setup other than react-scripts: npm ci fails on peer
+      # dependencies.
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: tailwindcss
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker
     directory: /backend
