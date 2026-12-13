@@ -65,7 +65,7 @@ const ECOSYSTEM = [
     color: '#38bdf8',
     status: 'current',
     desc: 'Manage your home, track maintenance, expenses, and documents all in one place.',
-    img: '/propertyPal.png',
+    img: '/propertyPal.png?v=2611',
   },
   {
     name: 'car',
@@ -101,7 +101,7 @@ const HomePage = () => {
       <header style={{ borderBottom: '1px solid var(--border)', background: 'var(--bg-sidebar)' }}>
         <div className="container mx-auto max-w-6xl px-3 py-3 flex flex-wrap items-center justify-between gap-3 sm:px-4 sm:py-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <img src="/propertyPal.png" alt="propertyPal" className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
+            <img src="/propertyPal.png?v=2611" alt="propertyPal" className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
             <span className="truncate text-base font-bold tracking-tight sm:text-lg">
               <span className="property-text">property</span><span className="t-primary">Pal</span>
             </span>
@@ -117,7 +117,7 @@ const HomePage = () => {
       <section className="py-24 px-4 text-center">
         <div className="container mx-auto max-w-3xl">
           <div className="flex justify-center mb-6">
-            <img src="/propertyPal.png" alt="propertyPal" className="h-20 w-20" />
+            <img src="/propertyPal.png?v=2611" alt="propertyPal" className="h-20 w-20" />
           </div>
           <h1 className="text-5xl font-extrabold mb-4 tracking-tight" style={{ letterSpacing: '-0.03em' }}>
             <span className="property-text">property</span><span className="t-primary">Pal</span>
@@ -268,7 +268,7 @@ const HomePage = () => {
         <div className="container mx-auto max-w-6xl">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <div className="flex items-center gap-2">
-              <img src="/propertyPal.png" alt="propertyPal" className="h-6 w-6" />
+              <img src="/propertyPal.png?v=2611" alt="propertyPal" className="h-6 w-6" />
               <span className="font-semibold text-sm">
                 <span className="property-text">property</span><span className="t-primary">Pal</span>
               </span>
