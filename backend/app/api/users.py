@@ -28,7 +28,9 @@ def get_profile():
         "email": user.email,
         "first_name": user.first_name,
         "last_name": user.last_name,
-        "phone": user.phone
+        "phone": user.phone,
+        "email_verified": user.email_verified,
+        "pending_email": user.pending_email,
     }), 200
 
 @users_bp.route('/profile', methods=['PUT'])
@@ -82,7 +84,7 @@ def update_profile():
             user.pending_email = new_email
             user.pending_email_token = hash_token(token)
             user.pending_email_token_expiry = datetime.utcnow() + timedelta(hours=24)
-            frontend_url = current_app.config.get('FRONTEND_URL', 'http://localhost:3000')
+            frontend_url = current_app.config.get('FRONTEND_URL', 'http://localhost:3000').rstrip('/')
             sent = send_verification_email(user, f"{frontend_url}/verify-email?token={token}",
                                            to=new_email, wait=True)
             if not sent:

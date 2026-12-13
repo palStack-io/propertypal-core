@@ -182,3 +182,34 @@ def test_a_second_change_retires_the_first_link(app, client, make_user, monkeypa
     assert client.post('/api/auth/verify-email', json={'token': second}).status_code == 200
     db.session.refresh(user)
     assert user.email == 'second@example.com' and user.pending_email is None
+
+
+def test_confirming_a_new_address_retires_an_older_link_for_the_old_one(app, client, make_user, monkeypatch):
+    sent = _with_mail(app, monkeypatch)
+    user, headers = make_user(email='owner@example.com', password='first password')
+    user.verification_token = 'hash-of-an-older-link'
+    db.session.commit()
+    assert _change(client, headers).status_code == 200
+    assert client.post('/api/auth/verify-email', json={'token': _token(sent[0])}).status_code == 200
+    db.session.refresh(user)
+    assert user.verification_token is None and user.verification_token_expiry is None
+
+
+def test_the_profile_shows_a_pending_address(app, client, make_user, monkeypatch):
+    _with_mail(app, monkeypatch)
+    user, headers = make_user(email='owner@example.com', password='first password')
+    assert _change(client, headers).status_code == 200
+
+    body = client.get('/api/users/profile', headers=headers).get_json()
+
+    assert body['email'] == 'owner@example.com'
+    assert body['pending_email'] == 'new@example.com'
+    assert body['email_verified'] is True
+
+
+def test_a_trailing_slash_on_the_frontend_address_is_not_doubled(app, client, make_user, monkeypatch):
+    sent = _with_mail(app, monkeypatch)
+    app.config['FRONTEND_URL'] = 'https://home.example.com/'
+    user, headers = make_user(email='owner@example.com', password='first password')
+    assert _change(client, headers).status_code == 200
+    assert 'https://home.example.com/verify-email?token=' in sent[0].html

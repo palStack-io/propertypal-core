@@ -82,9 +82,8 @@ def register():
 
     _lock_registration()
 
-    # Check if email already exists
-    existing_user = User.query.filter_by(email=data.get('email')).first()
-    if existing_user:
+    # Check if email already exists, in any letter case
+    if email_taken(str(data.get('email')).strip()):
         return jsonify({"error": "Email already registered"}), 409
 
     # Check user count - block registration unless ALLOW_REGISTRATION is enabled
@@ -320,6 +319,9 @@ def verify_email():
                                      "Your address was not changed."}), 409
         user.email = new_email
         user.email_verified = True
+        # Older links for the previous address stop working too
+        user.verification_token = None
+        user.verification_token_expiry = None
         user.reset_token = None
         user.reset_token_expiry = None
         db.session.commit()
