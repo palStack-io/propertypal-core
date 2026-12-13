@@ -3,6 +3,8 @@ set -e
 
 APP_USER=propertypal
 UPLOADS=${UPLOAD_FOLDER:-/app/uploads}
+# Where versions before the upload-folder fix saved documents (app/legacy_uploads.py)
+LEGACY_UPLOADS=/app/app/uploads
 
 # Started as root: make the uploads volume the app user's (own_uploads.sh, which
 # never follows a symbolic link), then run this script again as that user.
@@ -10,6 +12,14 @@ UPLOADS=${UPLOAD_FOLDER:-/app/uploads}
 if [ "$(id -u)" = "0" ]; then
     if id "$APP_USER" > /dev/null 2>&1; then
         bash "$(dirname "$0")/own_uploads.sh" "$UPLOADS" "$APP_USER" "$APP_USER"
+        # The app user moves old documents out of the legacy folder at start-up
+        # (below), so it must own them first. Only there when a developer mounts
+        # the source over /app; a link there is left alone.
+        if [ -L "$LEGACY_UPLOADS" ]; then
+            echo "Warning: $LEGACY_UPLOADS is a symbolic link; documents in it are not moved."
+        elif [ -d "$LEGACY_UPLOADS" ]; then
+            bash "$(dirname "$0")/own_uploads.sh" "$LEGACY_UPLOADS" "$APP_USER" "$APP_USER"
+        fi
         exec setpriv --reuid="$APP_USER" --regid="$APP_USER" --init-groups "$0" "$@"
     fi
 fi

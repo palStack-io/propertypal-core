@@ -28,6 +28,15 @@ def test_the_image_gives_the_app_user_its_own_home():
     assert 'ENV HOME=/home/propertypal' in dockerfile
 
 
+def test_root_hands_over_the_legacy_folder_before_dropping():
+    # The app user moves old documents out of it at start-up (move_legacy_uploads)
+    script = (BACKEND / 'entrypoint.sh').read_text()
+    root_block = script[script.index('if [ "$(id -u)" = "0" ]'):script.index('exec setpriv')]
+    assert 'own_uploads.sh" "$LEGACY_UPLOADS"' in root_block
+    assert '[ -L "$LEGACY_UPLOADS" ]' in root_block
+    assert root_block.index('[ -L "$LEGACY_UPLOADS" ]') < root_block.index('"$LEGACY_UPLOADS" "$APP_USER"')
+    assert script.index('move_legacy_uploads(app)') > script.index('exec setpriv')
+
 
 def test_entrypoint_uses_the_configured_upload_folder():
     script = (BACKEND / 'entrypoint.sh').read_text()
