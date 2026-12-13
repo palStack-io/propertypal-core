@@ -6,11 +6,10 @@ UPLOADS=${UPLOAD_FOLDER:-/app/uploads}
 
 # Started as root: make the uploads volume the app user's (own_uploads.sh, which
 # never follows a symbolic link), then run this script again as that user.
+# HOME comes from the Dockerfile, so it is the app user's home either way.
 if [ "$(id -u)" = "0" ]; then
     if id "$APP_USER" > /dev/null 2>&1; then
         bash "$(dirname "$0")/own_uploads.sh" "$UPLOADS" "$APP_USER" "$APP_USER"
-        # setpriv keeps root's HOME; gunicorn writes its control socket there
-        export HOME=/home/propertypal
         exec setpriv --reuid="$APP_USER" --regid="$APP_USER" --init-groups "$0" "$@"
     fi
 fi

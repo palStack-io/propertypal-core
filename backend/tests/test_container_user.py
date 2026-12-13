@@ -21,11 +21,12 @@ def test_entrypoint_hands_over_uploads_then_drops_root():
     assert script.index('exec setpriv') < first_db_step
 
 
-def test_entrypoint_gives_the_app_user_its_own_home():
-    # gunicorn keeps a control socket under $HOME; root's home is not writable
-    script = (BACKEND / 'entrypoint.sh').read_text()
-    assert 'export HOME=/home/propertypal' in script
-    assert script.index('export HOME=/home/propertypal') < script.index('exec setpriv')
+def test_the_image_gives_the_app_user_its_own_home():
+    # gunicorn keeps a control socket under $HOME; root's home is not writable.
+    # Set in the image, so it also holds when the container starts as the app user.
+    dockerfile = (BACKEND / 'Dockerfile').read_text()
+    assert 'ENV HOME=/home/propertypal' in dockerfile
+
 
 
 def test_entrypoint_uses_the_configured_upload_folder():
