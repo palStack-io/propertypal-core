@@ -49,6 +49,15 @@ const Settings = () => {
     setUser(u);
     setAccountForm({ first_name: u.first_name || '', last_name: u.last_name || '', email: u.email || '', phone: u.phone || '', current_password: '' });
 
+    // The stored copy can be out of date (for example after confirming a new email address)
+    apiHelpers.get('users/profile').then(res => {
+      if (!res?.email) return;
+      const fresh = { ...u, ...res };
+      localStorage.setItem('user', JSON.stringify(fresh));
+      setUser(fresh);
+      setAccountForm({ first_name: fresh.first_name || '', last_name: fresh.last_name || '', email: fresh.email || '', phone: fresh.phone || '', current_password: '' });
+    }).catch(() => {});
+
     apiHelpers.get('settings').then(res => {
       if (res?.notifications) setNotifications(res.notifications);
       if (res?.appearance)    setAppearance(res.appearance);
