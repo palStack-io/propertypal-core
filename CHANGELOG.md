@@ -36,6 +36,8 @@ version:
 - Seasonal checklist items can be read and changed only for your own property.
 - Two sign-ups at the same moment can no longer both become the first account.
 - The database password is no longer written to the logs.
+- The backend server runs as an unprivileged user, not root. On start it hands the uploads volume to that user,
+  so files written by older versions stay readable and writable.
 
 ### Fixed
 

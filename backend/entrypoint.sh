@@ -1,6 +1,22 @@
 #!/bin/bash
 set -e
 
+APP_USER=propertypal
+UPLOADS=/app/uploads
+
+# Started as root: make the uploads volume the app user's, then run this script
+# again as that user. Only files it does not own yet are changed, so after the
+# first start this is quick. Files stay readable by everyone, because nginx
+# serves them from the same volume.
+if [ "$(id -u)" = "0" ]; then
+    if id "$APP_USER" > /dev/null 2>&1; then
+        mkdir -p "$UPLOADS"
+        find "$UPLOADS" \! -user "$APP_USER" -exec chown "$APP_USER:$APP_USER" {} + \
+            -exec chmod u+rwX,go+rX {} +
+        exec setpriv --reuid="$APP_USER" --regid="$APP_USER" --init-groups "$0" "$@"
+    fi
+fi
+
 # Database credentials from environment
 DB_USER=${POSTGRES_USER:-propertypal}
 DB_PASSWORD=${POSTGRES_PASSWORD:-propertypal}

@@ -108,9 +108,9 @@ docker compose cp backend:/app/app/uploads/documents/. ./rescued-documents/
 curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/palStack-io/propertypal-core/main/docker-compose.ghcr.yml
 docker compose pull && docker compose up -d
 
-# 3. Put the documents back, where they now live
+# 3. Put the documents back, where they now live (the restart hands them to the server's user)
 docker compose cp ./rescued-documents/. backend:/app/uploads/documents/
-docker compose exec backend chmod -R a+rX /app/uploads/documents
+docker compose restart backend
 ```
 
 **From a clone, building with `docker-compose.yml`:** do step 1, then `git pull && docker compose up -d --build` in
@@ -123,7 +123,7 @@ place of step 2, then step 3. Stay on `docker-compose.yml`: it runs Postgres 13,
 `POSTGRES_PASSWORD`, `SECRET_KEY` and `JWT_SECRET_KEY` values (32+ characters) instead of the `CHANGEME` lines, and
 keep the Postgres version your stack started with. Then
 `docker cp ./rescued-documents/. propertypal-backend:/app/uploads/documents/` and
-`docker exec propertypal-backend chmod -R a+rX /app/uploads/documents`.
+`docker restart propertypal-backend`.
 
 On the first start the backend records the schema version of your existing database (nothing is dropped), creates
 any table an older version lacked, and points document records at their new location. Everyone is signed out once,
