@@ -3,9 +3,7 @@
 entrypoint.sh runs it as root. Here it runs as the current user, which is
 enough to check which entries it changes and which it leaves alone.
 """
-import grp
 import os
-import pwd
 import stat
 import subprocess
 from pathlib import Path
@@ -14,9 +12,8 @@ SCRIPT = Path(__file__).resolve().parent.parent / 'own_uploads.sh'
 
 
 def _run(folder):
-    user = pwd.getpwuid(os.getuid()).pw_name
-    group = grp.getgrgid(os.getgid()).gr_name
-    return subprocess.run(['bash', str(SCRIPT), str(folder), user, group],
+    # Numeric ids: the test may run as a user with no passwd entry
+    return subprocess.run(['bash', str(SCRIPT), str(folder), str(os.getuid()), str(os.getgid())],
                           capture_output=True, text=True)
 
 
